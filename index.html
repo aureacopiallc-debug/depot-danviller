@@ -294,6 +294,12 @@
     <div class="block">
       <h2 class="sec" id="prodTitre">À produire</h2>
       <p class="hint" id="prodSous">—</p>
+      <div class="creneaux no-print" id="prodPostes">
+        <button type="button" data-poste="" class="is-on">Tout</button>
+        <button type="button" data-poste="boulangerie">Boulangerie</button>
+        <button type="button" data-poste="viennoiserie">Viennoiserie</button>
+        <button type="button" data-poste="patisserie">Pâtisserie</button>
+      </div>
       <div id="prodRapport"></div>
       <textarea class="note" id="prodNote" readonly hidden aria-label="Précisions gâteaux"></textarea>
       <div class="envoi no-print">
@@ -307,7 +313,7 @@
     </div>
     <div class="block no-print">
       <h2 class="sec" id="charTitre">Chargement du jour</h2>
-      <p class="hint">Au départ du fournil, le livreur coche ce qui part réellement dans le camion, puis valide avec son accès.</p>
+      <p class="hint">Au départ du fournil, le livreur coche ce qui part réellement dans le camion, puis valide avec son accès. La production le consulte sans le modifier.</p>
       <div class="valide" id="charEtat" hidden></div>
       <div id="charListe"></div>
       <div class="envoi">
@@ -379,7 +385,8 @@
       <input type="text" id="newGens" placeholder="Prénom" aria-label="Prénom">
       <select id="newRole" aria-label="Rôle">
         <option value="vente">Vente</option>
-        <option value="fournil">Fournil / livreur</option>
+        <option value="fournil">Production (fournil)</option>
+        <option value="livreur">Livreur</option>
         <option value="direction">Direction</option>
       </select>
       <button class="primary" id="addGens" style="flex:0 0 auto">Créer l'accès</button>
@@ -415,7 +422,7 @@
 
   var SESSION_H = 14;
   var state = { produits: [], jours: {}, acces: [], reglages: {}, db: null, local: false, moi: null };
-  var vue = { nature: "pain", dGateau: null, dProd: null };
+  var vue = { nature: "pain", dGateau: null, dProd: null, poste: "" };
   var portePersonne = null;
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -505,9 +512,17 @@
 
   function trier(a, b) { return (a.ordre || 0) - (b.ordre || 0) || a.nom.localeCompare(b.nom, "fr"); }
   function estDirection() { return state.moi && state.moi.role === "direction"; }
-  function estFournil() { return state.moi && state.moi.role === "fournil"; }
-  function roleDe(v) { return v === "direction" || v === "fournil" ? v : "vente"; }
-  var LIB_ROLE = { direction: "direction", vente: "vente", fournil: "fournil" };
+  /* fournil = la production (pâtisserie, boulangerie, tour) ; livreur = charge et part */
+  function estFournil() { return state.moi && (state.moi.role === "fournil" || state.moi.role === "livreur"); }
+  function peutCharger() { return state.moi && (state.moi.role === "livreur" || state.moi.role === "direction"); }
+  function roleDe(v) { return v === "direction" || v === "fournil" || v === "livreur" ? v : "vente"; }
+  var LIB_ROLE = { direction: "direction", vente: "vente", fournil: "production", livreur: "livreur" };
+  /* poste de production : qui fabrique le produit au fournil */
+  var POSTES = [["boulangerie", "Boulangerie"], ["viennoiserie", "Viennoiserie"], ["patisserie", "Pâtisserie"]];
+  function posteDe(p) {
+    if (p.poste === "boulangerie" || p.poste === "viennoiserie" || p.poste === "patisserie") return p.poste;
+    return natureDe(p) === "pain" ? "boulangerie" : "patisserie";
+  }
 
   /* ---------- démarrage ---------- */
   async function demarrer() {
@@ -534,7 +549,7 @@
       state.produits = snap.docs.map(function (d) {
         var v = d.data() || {};
         return { id: d.id, nom: v.nom || d.id, prix: Number(v.prix) || 0, ordre: Number(v.ordre) || 0,
-                 nature: natureDe(v), cible: Number(v.cible) || 0 };
+                 nature: natureDe(v), poste: v.poste || "", cible: Number(v.cible) || 0 };
       }).sort(trier);
       if (state.moi) rendre();
     }, function () { majSync(true); });
@@ -572,7 +587,7 @@
     document.getElementById("porte").hidden = true;
     document.getElementById("app").hidden = false;
     document.getElementById("moi").textContent = p.nom;
-    var dir = p.role === "direction", four = p.role === "fournil";
+    var dir = p.role === "direction", four = p.role === "fournil" || p.role === "livreur";
     /* chacun ne voit que ses onglets : la boutique commande, reçoit et compte ;
        le fournil prépare et charge ; la direction voit tout */
     var vis = {
@@ -647,7 +662,7 @@
       if (i >= 0) state.produits[i] = p; else state.produits.push(p);
       state.produits.sort(trier); lsEcrire(); rendre(); return;
     }
-    try { await state.db.doc("depot_produits/" + p.id).set({ nom: p.nom, prix: p.prix, ordre: p.ordre, nature: p.nature || "pain", cible: p.cible || 0 }); }
+    try { await state.db.doc("depot_produits/" + p.id).set({ nom: p.nom, prix: p.prix, ordre: p.ordre, nature: p.nature || "pain", poste: posteDe(p), cible: p.cible || 0 }); }
     catch (e) { window.alert("Enregistrement impossible."); }
   }
   async function supprimerProduit(id) {
@@ -952,22 +967,31 @@
       "Pain " + (ouvPain ? '<span class="statut ouvert">provisoire, commandes ouvertes jusqu\'à ' + heurePain() + " h la veille</span>" : '<span class="statut clos">définitif</span>') +
       " · Pâtisserie " + (ouvPatis ? '<span class="statut ouvert">provisoire jusqu\'à ' + heurePatis() + " h la veille</span>" : '<span class="statut clos">définitif</span>');
 
-    var groupes = [["pain", "Pain", "cmd_pain"], ["patisserie", "Pâtisserie", "cmd_patis"], ["gateau", "Gâteaux", "cmd_gateau"]];
+    /* le rapport se lit par poste : chacun voit ce qu'il a à faire ;
+       les gâteaux à part, avec leurs précisions */
+    var cmdJ = commandeDu(j), cg = j.cmd_gateau || {};
+    var groupes = POSTES.map(function (x) {
+      return [x[0], x[1], state.produits.filter(function (p) {
+        return posteDe(p) === x[0] && ((cmdJ[p.id] || 0) - (Number(cg[p.id]) || 0)) > 0; }), false];
+    });
+    groupes.push(["patisserie", "Gâteaux sur commande", state.produits.filter(function (p) { return Number(cg[p.id]) > 0; }), true]);
     var html = "", vide = true;
     groupes.forEach(function (g) {
-      var q = j[g[2]] || {};
-      var lignes = state.produits.filter(function (p) { return natureDe(p) === g[0] && Number(q[p.id]) > 0; });
-      if (!lignes.length) return;
+      if (vue.poste && g[0] !== vue.poste) return;
+      if (!g[2].length) return;
       vide = false;
       var tot = 0;
       html += '<div class="scroll" style="margin-bottom:14px"><table class="prodtbl"><thead><tr><th>' + g[1] +
         "</th><th>Quantité</th></tr></thead><tbody>" +
-        lignes.map(function (p) { tot += Number(q[p.id]); return "<tr><td>" + esc(p.nom) + "</td><td>" + q[p.id] + "</td></tr>"; }).join("") +
+        g[2].map(function (p) {
+          var n = g[3] ? Number(cg[p.id]) : (cmdJ[p.id] || 0) - (Number(cg[p.id]) || 0);
+          tot += n; return "<tr><td>" + esc(p.nom) + "</td><td>" + n + "</td></tr>"; }).join("") +
         "</tbody><tfoot><tr><td>Total</td><td>" + tot + "</td></tr></tfoot></table></div>";
     });
+    [].forEach.call(document.querySelectorAll("#prodPostes button"), function (b) { b.className = b.dataset.poste === vue.poste ? "is-on" : ""; });
     document.getElementById("prodRapport").innerHTML = vide ? '<p class="hint">Aucune commande pour ce jour.</p>' : html;
     var pn = document.getElementById("prodNote");
-    pn.hidden = !j.note_gateau; pn.value = j.note_gateau ? "Précisions gâteaux : " + j.note_gateau : "";
+    pn.hidden = !j.note_gateau || (vue.poste && vue.poste !== "patisserie"); pn.value = j.note_gateau ? "Précisions gâteaux : " + j.note_gateau : "";
 
     /* gâteaux des sept jours qui suivent le jour affiché */
     var av = [];
@@ -985,12 +1009,14 @@
 
   function texteProduction() {
     var d = vue.dProd || demain(), j = jour(d), out = [];
-    [["Pain", "cmd_pain"], ["Pâtisserie", "cmd_patis"], ["Gâteaux", "cmd_gateau"]].forEach(function (g) {
-      var q = j[g[1]] || {};
-      var l = state.produits.filter(function (p) { return Number(q[p.id]) > 0; })
-        .map(function (p) { return "• " + p.nom + " : " + q[p.id]; });
-      if (l.length) out.push(g[0].toUpperCase() + "\n" + l.join("\n"));
+    var cmdJ = commandeDu(j), cg = j.cmd_gateau || {};
+    POSTES.forEach(function (x) {
+      var l = state.produits.filter(function (p) { return posteDe(p) === x[0] && (cmdJ[p.id] || 0) - (Number(cg[p.id]) || 0) > 0; })
+        .map(function (p) { return "• " + p.nom + " : " + ((cmdJ[p.id] || 0) - (Number(cg[p.id]) || 0)); });
+      if (l.length) out.push(x[1].toUpperCase() + "\n" + l.join("\n"));
     });
+    var lg = state.produits.filter(function (p) { return Number(cg[p.id]) > 0; }).map(function (p) { return "• " + p.nom + " : " + cg[p.id]; });
+    if (lg.length) out.push("GÂTEAUX SUR COMMANDE\n" + lg.join("\n"));
     if (!out.length) return null;
     return "PRODUCTION POUR " + (state.reglages.nomDepot || "Danviller").toUpperCase() + "\nLivraison le " + libDate(d) +
       "\n\n" + out.join("\n\n") + (j.note_gateau ? "\n\nPrécisions gâteaux : " + j.note_gateau : "");
@@ -999,7 +1025,7 @@
   function rendreChargement() {
     var d = aujourdhui(), j = jour(d), cmd = commandeDu(j), charge = j.charge || {};
     var valide = !!(j.livraison && j.livraison.par);
-    var verrou = valide && !estDirection();
+    var verrou = (valide && !estDirection()) || !peutCharger();
     document.getElementById("charTitre").textContent = "Chargement du " + libDate(d);
     var etat = document.getElementById("charEtat");
     etat.hidden = !valide;
@@ -1030,7 +1056,7 @@
   }
   function majCharge(pid, delta, valeur) {
     var d = aujourdhui(), j = jour(d);
-    if (j.livraison && j.livraison.par && !estDirection()) return;
+    if (!peutCharger() || (j.livraison && j.livraison.par && !estDirection())) return;
     var c = chargeComplet(j);
     var n = valeur !== undefined ? valeur : (Number(c[pid]) || 0) + delta;
     c[pid] = Math.max(0, Math.round(n) || 0);
@@ -1046,6 +1072,8 @@
         '<option value="pain"' + (nat === "pain" ? " selected" : "") + ">Pain</option>" +
         '<option value="patisserie"' + (patis ? " selected" : "") + ">Pâtisserie</option>" +
         '<option value="gateau"' + (nat === "gateau" ? " selected" : "") + ">Gâteau (48 h)</option></select>" +
+        '<select data-f="poste" aria-label="Poste de production">' + POSTES.map(function (x) {
+          return '<option value="' + x[0] + '"' + (posteDe(p) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>" +
         '<span class="lbl">prix</span>' +
         '<input type="number" step="0.05" min="0" value="' + p.prix.toFixed(2) + '" data-f="prix" aria-label="Prix">' +
         (patis ? '<span class="lbl">il en faut</span>' +
@@ -1062,7 +1090,8 @@
         '<input type="text" value="' + esc(p.nom) + '" data-g="nom" aria-label="Prénom">' +
         '<select data-g="role" aria-label="Rôle">' +
         '<option value="vente"' + (p.role === "vente" ? " selected" : "") + ">Vente</option>" +
-        '<option value="fournil"' + (p.role === "fournil" ? " selected" : "") + ">Fournil / livreur</option>" +
+        '<option value="fournil"' + (p.role === "fournil" ? " selected" : "") + ">Production (fournil)</option>" +
+        '<option value="livreur"' + (p.role === "livreur" ? " selected" : "") + ">Livreur</option>" +
         '<option value="direction"' + (p.role === "direction" ? " selected" : "") + ">Direction</option></select>" +
         '<span class="lbl">code</span>' +
         '<input type="text" class="mono" value="' + esc(p.code) + '" data-g="code" inputmode="numeric" maxlength="6" style="width:86px" aria-label="Code">' +
@@ -1154,6 +1183,10 @@
   document.getElementById("dProd").addEventListener("change", function () { vue.dProd = this.value || demain(); rendreFournil(); });
   document.getElementById("prodPrec").addEventListener("click", function () { vue.dProd = plusJours(-1, vue.dProd || demain()); rendreFournil(); });
   document.getElementById("prodSuiv").addEventListener("click", function () { vue.dProd = plusJours(1, vue.dProd || demain()); rendreFournil(); });
+  document.getElementById("prodPostes").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-poste]"); if (!b) return;
+    vue.poste = b.dataset.poste; rendreFournil();
+  });
   document.getElementById("prodImprimer").addEventListener("click", function () { window.print(); });
   document.getElementById("prodPartage").addEventListener("click", function () {
     var t = texteProduction(); if (!t) { window.alert("Aucune commande pour ce jour."); return; }
@@ -1170,6 +1203,7 @@
   });
   document.getElementById("charValider").addEventListener("click", function () {
     var d = aujourdhui(), j = jour(d);
+    if (!peutCharger()) return;
     if (!window.confirm("Valider le chargement du " + libDate(d) + " ?")) return;
     ecrireJour(d, { charge: chargeComplet(j), livraison: { par: state.moi.nom, h: heureMaintenant() } });
   });
@@ -1211,7 +1245,8 @@
     var row = ev.target.closest(".setrow");
     var p = state.produits.find(function (x) { return x.id === row.dataset.id; }); if (!p) return;
     if (f === "nom") { var n = ev.target.value.trim(); if (!n) { ev.target.value = p.nom; return; } p.nom = n; }
-    else if (f === "nature") { p.nature = natureDe({ nature: ev.target.value }); rendreProduits(); }
+    else if (f === "nature") { p.nature = natureDe({ nature: ev.target.value }); if (!p.poste) p.poste = posteDe(p); rendreProduits(); }
+    else if (f === "poste") p.poste = ev.target.value;
     else if (f === "cible") p.cible = Math.max(0, Math.round(Number(ev.target.value) || 0));
     else p.prix = Math.max(0, Number(ev.target.value) || 0);
     ecrireProduit(p);
