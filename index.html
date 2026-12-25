@@ -82,7 +82,7 @@
   .dot.off { background: var(--warn); }
   .sortir { border: 0; background: none; color: var(--ink-soft); text-decoration: underline; cursor: pointer; font-family: var(--f-body); font-size: 12px; padding: 2px; }
 
-  .tabs { display: flex; gap: 3px; background: var(--surface-2); padding: 4px; border-radius: 11px; margin-bottom: 22px; }
+  .tabs { display: flex; gap: 3px; background: var(--surface-2); padding: 4px; border-radius: 11px; margin-bottom: 22px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .tab { flex: 1; border: 0; background: none; font-family: var(--f-body); font-weight: 600; font-size: 13.5px; color: var(--ink-soft); padding: 9px 4px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
   .tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -173,6 +173,23 @@
   .sugg { color: var(--accent); font-weight: 600; }
 
   .foot { margin-top: 24px; font-size: 12.5px; color: var(--ink-soft); }
+  .datebar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 16px; }
+  .datebar input[type="date"] { font-family: var(--f-body); font-size: 15px; color: var(--ink); background: var(--ground); border: 1px solid var(--line-strong); border-radius: 7px; padding: 8px 10px; }
+  .datebar .nav { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 8px; width: 38px; height: 38px; font-size: 18px; cursor: pointer; }
+  textarea.note { width: 100%; min-height: 64px; font-family: var(--f-body); font-size: 15px; color: var(--ink); background: var(--ground); border: 1px solid var(--line-strong); border-radius: 9px; padding: 9px 11px; margin-bottom: 14px; }
+  .statut { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 20px; margin-left: 6px; vertical-align: middle; }
+  .statut.ouvert { background: var(--warn-bg); color: var(--warn); }
+  .statut.clos { background: var(--ok-bg); color: var(--ok); }
+  .ligne .ecart { color: var(--alert); font-weight: 700; }
+  .valide { border-left: 4px solid var(--ok); background: var(--ok-bg); border-radius: 4px 10px 10px 4px; padding: 11px 14px; margin: 16px 0; font-size: 14px; }
+  .prodtbl td:first-child { white-space: normal; }
+  @media print {
+    body { background: #fff; color: #000; }
+    .bar, .tabs, .envoi, .datebar .nav, .no-print, #porte { display: none !important; }
+    section[hidden] { display: none !important; }
+    .wrap { padding: 0; max-width: none; }
+    .scroll { border: 0; }
+  }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   @media (min-width: 560px) { .ligne { grid-template-columns: 1fr auto auto; } }
@@ -202,7 +219,9 @@
   </div>
 
   <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-fournil" aria-selected="false" aria-controls="v-fournil" hidden>Fournil</button>
     <button class="tab" role="tab" id="tab-cmd" aria-selected="true" aria-controls="v-cmd">Commander</button>
+    <button class="tab" role="tab" id="tab-recep" aria-selected="false" aria-controls="v-recep">Réception</button>
     <button class="tab" role="tab" id="tab-soir" aria-selected="false" aria-controls="v-soir">Le soir</button>
     <button class="tab" role="tab" id="tab-bilan" aria-selected="false" aria-controls="v-bilan">Bilan</button>
     <button class="tab" role="tab" id="tab-prod" aria-selected="false" aria-controls="v-prod" hidden>Produits</button>
@@ -215,8 +234,17 @@
     <p class="hint" id="cmdSous">—</p>
 
     <div class="creneaux">
-      <button type="button" id="cr-pain" class="is-on">Pain · avant 9 h</button>
-      <button type="button" id="cr-patis">Pâtisserie · le soir</button>
+      <button type="button" id="cr-pain" class="is-on">Pain</button>
+      <button type="button" id="cr-patis">Pâtisserie</button>
+      <button type="button" id="cr-gateau">Gâteaux · 48 h</button>
+    </div>
+
+    <div id="gateauZone" hidden>
+      <div class="datebar">
+        <label class="lbl" for="dGateau">Gâteaux pour le</label>
+        <input type="date" id="dGateau">
+      </div>
+      <textarea class="note" id="noteGateau" placeholder="Précisions pour le fournil : inscription, parfum, client qui vient le chercher…" aria-label="Précisions sur les gâteaux"></textarea>
     </div>
 
     <div class="cible-groupe" id="cibleGroupe"></div>
@@ -238,6 +266,54 @@
       <button class="ghost" id="copier">Copier le texte</button>
     </div>
     <p class="foot">La commande s'enregistre au fur et à mesure, même sans envoi. « Envoyer au groupe » ouvre le partage du téléphone : choisissez WhatsApp, puis le groupe indiqué au-dessus. WhatsApp n'autorise pas l'envoi direct dans un groupe depuis une application extérieure — ce choix reste donc manuel. Vous pouvez renvoyer une commande corrigée, l'heure d'envoi est conservée.</p>
+  </section>
+
+  <!-- ============ RÉCEPTION ============ -->
+  <section id="v-recep" role="tabpanel" aria-labelledby="tab-recep" hidden>
+    <h2 class="sec" id="recepTitre">Livraison du jour</h2>
+    <p class="hint">À la livraison, comptez ce qui est réellement arrivé et corrigez si besoin, puis validez. C'est ce bon validé qui sert à la facture du fournil.</p>
+    <div class="valide" id="recepEtat" hidden></div>
+    <div id="recepListe"></div>
+    <div class="total">
+      <span class="lib">Total reçu</span>
+      <span class="val" id="recepTotal">0</span>
+    </div>
+    <div class="envoi">
+      <button class="primary" id="recepValider">Valider la réception</button>
+    </div>
+    <p class="foot">Les quantités proposées sont celles chargées au fournil (ou, à défaut, la commande). Une fois la réception validée, seule la direction peut la corriger.</p>
+  </section>
+
+  <!-- ============ FOURNIL ============ -->
+  <section id="v-fournil" role="tabpanel" aria-labelledby="tab-fournil" hidden>
+    <div class="datebar">
+      <button type="button" class="nav" id="prodPrec" aria-label="Jour précédent">‹</button>
+      <input type="date" id="dProd" aria-label="Jour de livraison">
+      <button type="button" class="nav" id="prodSuiv" aria-label="Jour suivant">›</button>
+    </div>
+    <div class="block">
+      <h2 class="sec" id="prodTitre">À produire</h2>
+      <p class="hint" id="prodSous">—</p>
+      <div id="prodRapport"></div>
+      <textarea class="note" id="prodNote" readonly hidden aria-label="Précisions gâteaux"></textarea>
+      <div class="envoi no-print">
+        <button class="primary" id="prodImprimer">Imprimer</button>
+        <button class="primary wa" id="prodPartage">Envoyer au fournil</button>
+      </div>
+    </div>
+    <div class="block no-print">
+      <h2 class="sec">Gâteaux des jours suivants</h2>
+      <div id="prodAvenir"></div>
+    </div>
+    <div class="block no-print">
+      <h2 class="sec" id="charTitre">Chargement du jour</h2>
+      <p class="hint">Au départ du fournil, le livreur coche ce qui part réellement dans le camion, puis valide avec son accès.</p>
+      <div class="valide" id="charEtat" hidden></div>
+      <div id="charListe"></div>
+      <div class="envoi">
+        <button class="primary" id="charValider">Valider le chargement</button>
+      </div>
+    </div>
   </section>
 
   <!-- ============ LE SOIR ============ -->
@@ -289,11 +365,11 @@
     <div id="prodListe"></div>
     <div class="add">
       <input type="text" id="newNom" placeholder="Nouveau produit" aria-label="Nom du produit">
-      <select id="newNature" aria-label="Nature"><option value="pain">Pain</option><option value="patisserie">Pâtisserie</option></select>
+      <select id="newNature" aria-label="Nature"><option value="pain">Pain</option><option value="patisserie">Pâtisserie</option><option value="gateau">Gâteau (48 h)</option></select>
       <input type="number" id="newPrix" step="0.05" min="0" placeholder="prix" aria-label="Prix de vente">
       <button class="primary" id="addProd" style="flex:0 0 auto">Ajouter</button>
     </div>
-    <p class="foot">La nature décide de la commande dans laquelle le produit apparaît : le pain part le matin, la pâtisserie le soir. « Il en faut » est la quantité qu'on veut voir en vitrine chaque jour : la commande du soir propose cette quantité moins ce qui reste. Le prix sert au calcul de la recette attendue.</p>
+    <p class="foot">La nature décide de la commande dans laquelle le produit apparaît : le pain se commande avant l'heure limite du pain, la pâtisserie avant celle de la pâtisserie, les gâteaux au moins 48 h à l'avance. « Il en faut » est la quantité qu'on veut voir en vitrine chaque jour : la commande du soir propose cette quantité moins ce qui reste. Le prix sert au calcul de la recette attendue.</p>
   </section>
 
   <!-- ============ ÉQUIPE ============ -->
@@ -303,9 +379,21 @@
       <input type="text" id="newGens" placeholder="Prénom" aria-label="Prénom">
       <select id="newRole" aria-label="Rôle">
         <option value="vente">Vente</option>
+        <option value="fournil">Fournil / livreur</option>
         <option value="direction">Direction</option>
       </select>
       <button class="primary" id="addGens" style="flex:0 0 auto">Créer l'accès</button>
+    </div>
+
+    <div class="fiche" style="margin-top:22px">
+      <h3>Heures limites de commande (pour le lendemain)</h3>
+      <div class="kv"><span class="k"><label for="hPain">Pain, avant</label></span>
+        <span class="v"><input type="number" id="hPain" min="0" max="23" step="1" placeholder="12" style="width:70px"> h</span></div>
+      <div class="kv"><span class="k"><label for="hPatis">Pâtisserie, avant</label></span>
+        <span class="v"><input type="number" id="hPatis" min="0" max="23" step="1" placeholder="19" style="width:70px"> h</span></div>
+      <div class="kv"><span class="k">Gâteaux</span><span class="v">48 h à l'avance</span></div>
+      <div class="kv"><span class="k"><label for="grFournil">Groupe du fournil (rapport de production)</label></span>
+        <span class="v"><input type="text" id="grFournil" placeholder="Fournil Longuyon" style="width:190px;text-align:right"></span></div>
     </div>
 
     <div class="fiche" style="margin-top:22px">
@@ -327,13 +415,55 @@
 
   var SESSION_H = 14;
   var state = { produits: [], jours: {}, acces: [], reglages: {}, db: null, local: false, moi: null };
-  var vue = { nature: "pain" };
+  var vue = { nature: "pain", dGateau: null, dProd: null };
   var portePersonne = null;
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   function aujourdhui() { return iso(new Date()); }
-  function demain() { var d = new Date(); d.setDate(d.getDate() + 1); return iso(d); }
+  function plusJours(n, base) {
+    var d = base ? new Date(base + "T12:00:00") : new Date(); d.setDate(d.getDate() + n); return iso(d);
+  }
+  function demain() { return plusJours(1); }
+
+  /* trois natures de produits, chacune avec sa commande et son délai */
+  var CHAMP = { pain: "cmd_pain", patisserie: "cmd_patis", gateau: "cmd_gateau" };
+  var ENVOI = { pain: "envoi_pain", patisserie: "envoi_patis", gateau: "envoi_gateau" };
+  function natureDe(p) { return p.nature === "patisserie" || p.nature === "gateau" ? p.nature : "pain"; }
+  function heurePain() { var h = Number(state.reglages.heurePain); return h >= 0 && h <= 23 && state.reglages.heurePain !== undefined && state.reglages.heurePain !== "" ? h : 12; }
+  function heurePatis() { var h = Number(state.reglages.heurePatis); return h >= 0 && h <= 23 && state.reglages.heurePatis !== undefined && state.reglages.heurePatis !== "" ? h : 19; }
+  function dGateauMin() { return plusJours(2); }
+  function dateCmd() {
+    if (vue.nature !== "gateau") return demain();
+    if (!vue.dGateau || vue.dGateau < dGateauMin()) vue.dGateau = dGateauMin();
+    return vue.dGateau;
+  }
+  /* la commande du lendemain se ferme à l'heure limite ; la direction garde la main */
+  function commandeFermee(nature, date) {
+    if (estDirection()) return false;
+    if (nature === "gateau") return date < dGateauMin();
+    if (date > demain()) return false;
+    if (date <= aujourdhui()) return true;
+    var h = new Date().getHours();
+    return nature === "pain" ? h >= heurePain() : h >= heurePatis();
+  }
+  /* ce qui est commandé pour un jour, toutes natures confondues */
+  function commandeDu(j) {
+    var r = {};
+    ["cmd_pain", "cmd_patis", "cmd_gateau"].forEach(function (c) {
+      var q = j[c] || {};
+      Object.keys(q).forEach(function (k) { r[k] = (r[k] || 0) + (Number(q[k]) || 0); });
+    });
+    return r;
+  }
+  /* ce qui a été livré : la réception validée, sinon le chargement, sinon la commande */
+  function livreDu(j, pid, cmd) {
+    var l = j.livre || {}, c = j.charge || {};
+    if (l[pid] !== undefined) return Number(l[pid]) || 0;
+    if (c[pid] !== undefined) return Number(c[pid]) || 0;
+    return cmd[pid] || 0;
+  }
+  function heureMaintenant() { return new Date().toTimeString().slice(0, 5); }
   function slug(s) {
     return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
       .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || uid();
@@ -375,6 +505,9 @@
 
   function trier(a, b) { return (a.ordre || 0) - (b.ordre || 0) || a.nom.localeCompare(b.nom, "fr"); }
   function estDirection() { return state.moi && state.moi.role === "direction"; }
+  function estFournil() { return state.moi && state.moi.role === "fournil"; }
+  function roleDe(v) { return v === "direction" || v === "fournil" ? v : "vente"; }
+  var LIB_ROLE = { direction: "direction", vente: "vente", fournil: "fournil" };
 
   /* ---------- démarrage ---------- */
   async function demarrer() {
@@ -392,7 +525,7 @@
     db.collection("depot_acces").onSnapshot(function (snap) {
       state.acces = snap.docs.map(function (d) {
         var v = d.data() || {};
-        return { id: d.id, nom: v.nom || d.id, code: String(v.code || ""), role: v.role === "direction" ? "direction" : "vente", ordre: Number(v.ordre) || 0 };
+        return { id: d.id, nom: v.nom || d.id, code: String(v.code || ""), role: roleDe(v.role), ordre: Number(v.ordre) || 0 };
       }).sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0) || a.nom.localeCompare(b.nom, "fr"); });
       if (!state.moi) ouvrirPorte(); else rendreEquipe();
     }, function () { majSync(true); });
@@ -401,7 +534,7 @@
       state.produits = snap.docs.map(function (d) {
         var v = d.data() || {};
         return { id: d.id, nom: v.nom || d.id, prix: Number(v.prix) || 0, ordre: Number(v.ordre) || 0,
-                 nature: v.nature === "patisserie" ? "patisserie" : "pain", cible: Number(v.cible) || 0 };
+                 nature: natureDe(v), cible: Number(v.cible) || 0 };
       }).sort(trier);
       if (state.moi) rendre();
     }, function () { majSync(true); });
@@ -430,7 +563,7 @@
     document.getElementById("porteErr").textContent = "";
     document.getElementById("gens").innerHTML = state.acces.map(function (p) {
       return '<button type="button" data-p="' + p.id + '">' + esc(p.nom) +
-        '<span class="role">' + (p.role === "direction" ? "direction" : "vente") + "</span></button>";
+        '<span class="role">' + LIB_ROLE[p.role] + "</span></button>";
     }).join("");
   }
 
@@ -439,10 +572,15 @@
     document.getElementById("porte").hidden = true;
     document.getElementById("app").hidden = false;
     document.getElementById("moi").textContent = p.nom;
-    var dir = p.role === "direction";
-    document.getElementById("tab-prod").hidden = !dir;
-    document.getElementById("tab-equipe").hidden = !dir;
-    if (!dir) { document.getElementById("v-prod").hidden = true; document.getElementById("v-equipe").hidden = true; }
+    var dir = p.role === "direction", four = p.role === "fournil";
+    /* chacun ne voit que ses onglets : la boutique commande, reçoit et compte ;
+       le fournil prépare et charge ; la direction voit tout */
+    var vis = {
+      "tab-fournil": dir || four, "tab-cmd": !four, "tab-recep": !four, "tab-soir": !four,
+      "tab-bilan": !four, "tab-prod": dir, "tab-equipe": dir
+    };
+    Object.keys(vis).forEach(function (t) { document.getElementById(t).hidden = !vis[t]; });
+    choisirOnglet(four ? "tab-fournil" : "tab-cmd");
     majSync(); rendre();
   }
 
@@ -487,7 +625,7 @@
   }
 
   /* ---------- écritures ---------- */
-  function jourVide(d) { return { d: d, cmd_pain: {}, cmd_patis: {}, livre: {}, invendu: {}, caisse: 0, envoi_pain: "", envoi_patis: "" }; }
+  function jourVide(d) { return { d: d, cmd_pain: {}, cmd_patis: {}, cmd_gateau: {}, note_gateau: "", livre: {}, charge: {}, invendu: {}, caisse: 0, envoi_pain: "", envoi_patis: "", envoi_gateau: "", livraison: null, reception: null }; }
   function jour(d) { return state.jours[d] || jourVide(d); }
 
   async function ecrireJour(d, patch) {
@@ -539,36 +677,47 @@
   function rendre() {
     if (!state.moi) return;
     document.getElementById("today").textContent = FMT_LONG.format(new Date());
-    rendreCommande(); rendreSoir();
+    if (!estFournil()) { rendreCommande(); rendreReception(); rendreSoir(); }
+    if (estFournil() || estDirection()) rendreFournil();
     if (estDirection()) { rendreProduits(); rendreEquipe(); }
   }
 
   function rendreCommande() {
-    var d = demain(), j = jour(d);
-    var champ = vue.nature === "pain" ? "cmd_pain" : "cmd_patis";
-    var q = j[champ] || {};
-    var pain = vue.nature === "pain";
+    var nat = vue.nature, d = dateCmd(), j = jour(d);
+    var q = j[CHAMP[nat]] || {};
+    var pain = nat === "pain", gat = nat === "gateau";
+    var ferme = commandeFermee(nat, d);
 
-    /* la commande du soir se cale sur ce qui reste en vitrine :
+    /* la commande de pâtisserie se cale sur ce qui reste en vitrine :
        on ne recommande que la différence avec ce qu'on veut avoir */
     var reste = (jour(aujourdhui()).invendu) || {};
 
+    document.getElementById("cr-pain").textContent = "Pain · avant " + heurePain() + " h";
+    document.getElementById("cr-patis").textContent = "Pâtisserie · avant " + heurePatis() + " h";
     document.getElementById("cmdTitre").textContent =
-      (pain ? "Pain pour " : "Pâtisserie pour ") + libDate(d);
+      (pain ? "Pain pour " : gat ? "Gâteaux pour " : "Pâtisserie pour ") + libDate(d);
     document.getElementById("cmdSous").textContent = pain
-      ? "À envoyer au fournil avant 9 h"
-      : "À envoyer à la fermeture, une fois les invendus comptés";
+      ? "À envoyer au fournil avant " + heurePain() + " h la veille"
+      : gat ? "Au moins 48 h à l'avance : choisissez le jour de livraison"
+            : "À envoyer avant " + heurePatis() + " h, une fois les invendus comptés";
 
     document.getElementById("cr-pain").className = pain ? "is-on" : "";
-    document.getElementById("cr-patis").className = pain ? "" : "is-on";
-    document.getElementById("aideBesoin").hidden = pain;
+    document.getElementById("cr-patis").className = nat === "patisserie" ? "is-on" : "";
+    document.getElementById("cr-gateau").className = gat ? "is-on" : "";
+    document.getElementById("aideBesoin").hidden = nat !== "patisserie" || ferme;
+    document.getElementById("gateauZone").hidden = !gat;
+    if (gat) {
+      var di = document.getElementById("dGateau");
+      di.min = dGateauMin(); if (document.activeElement !== di) di.value = d;
+      var ng = document.getElementById("noteGateau");
+      if (document.activeElement !== ng) ng.value = j.note_gateau || "";
+      ng.disabled = ferme;
+    }
 
-    rendreCible(pain);
-    rendreRappel(j, pain);
+    rendreCible(nat);
+    rendreRappel(j, nat, ferme);
 
-    var liste = state.produits.filter(function (p) {
-      return pain ? p.nature !== "patisserie" : p.nature === "patisserie";
-    });
+    var liste = state.produits.filter(function (p) { return natureDe(p) === nat; });
 
     var el = document.getElementById("cmdListe");
     if (!liste.length) {
@@ -583,7 +732,7 @@
     el.innerHTML = liste.map(function (p) {
       var n = Number(q[p.id]) || 0; total += n;
       var sous;
-      if (pain) {
+      if (nat !== "patisserie") {
         sous = euros(p.prix) + " l'unité";
       } else {
         var r = Number(reste[p.id]) || 0;
@@ -595,40 +744,45 @@
         '<div><div class="nom">' + esc(p.nom) + '</div>' +
         '<div class="sous">' + sous + "</div></div>" +
         '<div class="compteur">' +
-        '<button type="button" data-m="-" data-id="' + p.id + '" aria-label="Retirer un ' + esc(p.nom) + '">−</button>' +
-        '<input type="number" min="0" inputmode="numeric" value="' + n + '" data-q="' + p.id + '" aria-label="Quantité de ' + esc(p.nom) + '">' +
-        '<button type="button" data-m="+" data-id="' + p.id + '" aria-label="Ajouter un ' + esc(p.nom) + '">+</button>' +
+        '<button type="button" data-m="-" data-id="' + p.id + '" aria-label="Retirer un ' + esc(p.nom) + '"' + (ferme ? " disabled" : "") + '>−</button>' +
+        '<input type="number" min="0" inputmode="numeric" value="' + n + '" data-q="' + p.id + '" aria-label="Quantité de ' + esc(p.nom) + '"' + (ferme ? " disabled" : "") + '>' +
+        '<button type="button" data-m="+" data-id="' + p.id + '" aria-label="Ajouter un ' + esc(p.nom) + '"' + (ferme ? " disabled" : "") + '>+</button>' +
         "</div></div>";
     }).join("");
     document.getElementById("cmdTotal").textContent = total + (total > 1 ? " pièces" : " pièce");
   }
 
-  function rendreCible(pain) {
+  function rendreCible(nat) {
     var box = document.getElementById("cibleGroupe");
-    var nom = pain ? (state.reglages.groupePain || "") : (state.reglages.groupePatis || "");
+    /* les gâteaux partent avec la pâtisserie */
+    var nom = nat === "pain" ? (state.reglages.groupePain || "") : (state.reglages.groupePatis || "");
     box.innerHTML = '<span class="fleche">À envoyer dans</span>' +
       (nom ? "<b>" + esc(nom) + "</b>"
            : '<span class="vide">groupe non renseigné — voir l\'onglet Équipe</span>');
   }
 
-  function rendreRappel(j, pain) {
+  function rendreRappel(j, nat, ferme) {
     var box = document.getElementById("rappel");
-    var envoi = pain ? j.envoi_pain : j.envoi_patis;
-    var h = new Date().getHours();
+    var envoi = j[ENVOI[nat]];
+    var limite = nat === "pain" ? heurePain() : heurePatis();
 
+    if (ferme) {
+      box.hidden = false; box.className = "rappel tard";
+      box.innerHTML = (envoi ? "Commande envoyée à <b>" + esc(envoi) + "</b>. " : "") +
+        "La commande est <b>close</b>" + (nat === "gateau" ? " : un gâteau se commande au moins 48 h à l'avance." :
+        " depuis " + limite + " h. Pour un changement, appelez le fournil.");
+      return;
+    }
     if (envoi) {
       box.hidden = false; box.className = "rappel fait";
-      box.innerHTML = "Commande envoyée à <b>" + esc(envoi) + "</b>. Vous pouvez en renvoyer une corrigée.";
+      box.innerHTML = "Commande envoyée à <b>" + esc(envoi) + "</b>. Vous pouvez en renvoyer une corrigée" +
+        (nat === "gateau" ? "." : " jusqu'à " + limite + " h.");
       return;
     }
-    if (pain && h >= 9) {
-      box.hidden = false; box.className = "rappel tard";
-      box.innerHTML = "Il est passé <b>9 h</b> et la commande de pain n'est pas partie.";
-      return;
-    }
-    if (pain) {
+    if (nat === "gateau") { box.hidden = true; return; }
+    if (nat === "pain") {
       box.hidden = false; box.className = "rappel";
-      box.innerHTML = "À envoyer avant <b>9 h</b>.";
+      box.innerHTML = "À envoyer avant <b>" + limite + " h</b>. Après, la commande se ferme.";
       return;
     }
     var inv = jour(aujourdhui()).invendu || {};
@@ -642,6 +796,7 @@
 
   function remplirBesoins() {
     var d = demain(), j = jour(d);
+    if (commandeFermee("patisserie", d)) return;
     var reste = (jour(aujourdhui()).invendu) || {};
     var q = Object.assign({}, j.cmd_patis || {});
     state.produits.forEach(function (p) {
@@ -653,42 +808,36 @@
   }
 
   function texteCommande() {
-    var d = demain(), j = jour(d);
-    var champ = vue.nature === "pain" ? "cmd_pain" : "cmd_patis";
-    var q = j[champ] || {};
-    var lignes = state.produits.filter(function (p) { return Number(q[p.id]) > 0; })
+    var nat = vue.nature, d = dateCmd(), j = jour(d);
+    var q = j[CHAMP[nat]] || {};
+    var lignes = state.produits.filter(function (p) { return natureDe(p) === nat && Number(q[p.id]) > 0; })
       .map(function (p) { return "• " + p.nom + " : " + q[p.id]; });
     if (!lignes.length) return null;
     var nom = state.reglages.nomDepot || "Danviller";
-    var pain = vue.nature === "pain";
-    var creneau = pain ? "PAIN" : "PÂTISSERIE";
-    var h = new Date().toTimeString().slice(0, 5);
+    var creneau = nat === "pain" ? "PAIN" : nat === "gateau" ? "GÂTEAUX" : "PÂTISSERIE";
+    var note = nat === "gateau" && j.note_gateau ? "\n\nPrécisions : " + j.note_gateau : "";
     return "COMMANDE " + nom.toUpperCase() + "\n" + creneau + "\n" +
-      libDate(d) + "\n\n" + lignes.join("\n") +
-      "\n\nEnvoyé par " + (state.moi ? state.moi.nom : "") + " à " + h;
+      "Livraison le " + libDate(d) + "\n\n" + lignes.join("\n") + note +
+      "\n\nEnvoyé par " + (state.moi ? state.moi.nom : "") + " à " + heureMaintenant();
   }
 
   function rendreSoir() {
     var d = aujourdhui(), j = jour(d);
     var livre = j.livre || {}, inv = j.invendu || {};
-    var cmd = {};
-    /* ce qui a été livré aujourd'hui : la commande passée hier pour aujourd'hui */
-    var m = j.cmd_pain || {}, a = j.cmd_patis || {};
-    state.produits.forEach(function (p) {
-      cmd[p.id] = (Number(m[p.id]) || 0) + (Number(a[p.id]) || 0);
-    });
+    /* ce qui a été livré aujourd'hui : la réception validée, à défaut le chargement, à défaut la commande */
+    var cmd = commandeDu(j);
 
     document.getElementById("soirTitre").textContent = "Invendus du " + libDate(d);
 
     var el = document.getElementById("soirListe");
     var actifs = state.produits.filter(function (p) {
-      return (Number(livre[p.id]) || 0) > 0 || cmd[p.id] > 0 || (Number(inv[p.id]) || 0) > 0;
+      return livreDu(j, p.id, cmd) > 0 || (cmd[p.id] || 0) > 0 || (Number(inv[p.id]) || 0) > 0;
     });
     if (!actifs.length) {
       el.innerHTML = '<p class="hint">Rien n\'a été livré aujourd\'hui. Les invendus se saisissent le lendemain d\'une commande.</p>';
     } else {
       el.innerHTML = actifs.map(function (p) {
-        var l = livre[p.id] !== undefined ? Number(livre[p.id]) : cmd[p.id];
+        var l = livreDu(j, p.id, cmd);
         var n = Number(inv[p.id]) || 0;
         var vendu = Math.max(0, l - n);
         return '<div class="ligne' + (n ? "" : " vide") + '">' +
@@ -704,7 +853,7 @@
 
     var tl = 0, ti = 0, th = 0;
     state.produits.forEach(function (p) {
-      var l = livre[p.id] !== undefined ? Number(livre[p.id]) : (cmd[p.id] || 0);
+      var l = livreDu(j, p.id, cmd);
       var n = Number(inv[p.id]) || 0;
       tl += l; ti += n; th += Math.max(0, l - n) * p.prix;
     });
@@ -727,14 +876,176 @@
     }
   }
 
+  /* ---------- réception à Danviller ---------- */
+  function rendreReception() {
+    var d = aujourdhui(), j = jour(d), cmd = commandeDu(j);
+    var charge = j.charge || {}, livre = j.livre || {};
+    var valide = !!(j.reception && j.reception.par);
+    var verrou = valide && !estDirection();
+    document.getElementById("recepTitre").textContent = "Livraison du " + libDate(d);
+
+    var etat = document.getElementById("recepEtat");
+    var info = [];
+    if (j.livraison && j.livraison.par) info.push("Chargée au fournil par <b>" + esc(j.livraison.par) + "</b> à " + esc(j.livraison.h || ""));
+    if (valide) info.push("Réception validée par <b>" + esc(j.reception.par) + "</b> à " + esc(j.reception.h || ""));
+    etat.hidden = !info.length; etat.innerHTML = info.join("<br>");
+
+    var actifs = state.produits.filter(function (p) {
+      return (cmd[p.id] || 0) > 0 || charge[p.id] !== undefined || livre[p.id] !== undefined;
+    });
+    var el = document.getElementById("recepListe"), total = 0;
+    if (!actifs.length) {
+      el.innerHTML = '<p class="hint">Aucune livraison prévue aujourd\'hui.</p>';
+    } else {
+      el.innerHTML = actifs.map(function (p) {
+        var attendu = charge[p.id] !== undefined ? Number(charge[p.id]) || 0 : cmd[p.id] || 0;
+        var recu = livre[p.id] !== undefined ? Number(livre[p.id]) || 0 : attendu;
+        total += recu;
+        var ec = recu - attendu;
+        return '<div class="ligne' + (recu ? "" : " vide") + '">' +
+          '<div><div class="nom">' + esc(p.nom) + '</div>' +
+          '<div class="sous">commandé ' + (cmd[p.id] || 0) +
+          (charge[p.id] !== undefined ? " · chargé " + attendu : "") +
+          (ec ? ' · <span class="ecart">écart ' + (ec > 0 ? "+" : "") + ec + "</span>" : "") + "</div></div>" +
+          '<div class="compteur">' +
+          '<button type="button" data-mr="-" data-id="' + p.id + '" aria-label="Retirer"' + (verrou ? " disabled" : "") + '>−</button>' +
+          '<input type="number" min="0" inputmode="numeric" value="' + recu + '" data-rec="' + p.id + '" aria-label="Reçu de ' + esc(p.nom) + '"' + (verrou ? " disabled" : "") + '>' +
+          '<button type="button" data-mr="+" data-id="' + p.id + '" aria-label="Ajouter"' + (verrou ? " disabled" : "") + '>+</button>' +
+          "</div></div>";
+      }).join("");
+    }
+    document.getElementById("recepTotal").textContent = total + (total > 1 ? " pièces" : " pièce");
+    var b = document.getElementById("recepValider");
+    b.hidden = !actifs.length || verrou;
+    b.textContent = valide ? "Valider à nouveau (correction)" : "Valider la réception";
+  }
+
+  /* fige les quantités proposées, pour que le bon validé contienne chaque produit */
+  function bonComplet(j) {
+    var cmd = commandeDu(j), charge = j.charge || {}, livre = Object.assign({}, j.livre || {});
+    state.produits.forEach(function (p) {
+      if (livre[p.id] !== undefined) return;
+      var a = charge[p.id] !== undefined ? Number(charge[p.id]) || 0 : cmd[p.id] || 0;
+      if (a || charge[p.id] !== undefined) livre[p.id] = a;
+    });
+    return livre;
+  }
+  function majRecu(pid, delta, valeur) {
+    var d = aujourdhui(), j = jour(d);
+    if (j.reception && j.reception.par && !estDirection()) return;
+    var livre = bonComplet(j);
+    var n = valeur !== undefined ? valeur : (Number(livre[pid]) || 0) + delta;
+    livre[pid] = Math.max(0, Math.round(n) || 0);
+    ecrireJour(d, { livre: livre });
+  }
+
+  /* ---------- fournil de Longuyon ---------- */
+  function rendreFournil() {
+    if (!vue.dProd) vue.dProd = demain();
+    var d = vue.dProd, j = jour(d);
+    var di = document.getElementById("dProd"); if (document.activeElement !== di) di.value = d;
+    document.getElementById("prodTitre").textContent = "À produire pour le " + libDate(d);
+
+    var ouvPain = !(d < demain() || (d === demain() && new Date().getHours() >= heurePain()));
+    var ouvPatis = !(d < demain() || (d === demain() && new Date().getHours() >= heurePatis()));
+    document.getElementById("prodSous").innerHTML =
+      "Pain " + (ouvPain ? '<span class="statut ouvert">provisoire, commandes ouvertes jusqu\'à ' + heurePain() + " h la veille</span>" : '<span class="statut clos">définitif</span>') +
+      " · Pâtisserie " + (ouvPatis ? '<span class="statut ouvert">provisoire jusqu\'à ' + heurePatis() + " h la veille</span>" : '<span class="statut clos">définitif</span>');
+
+    var groupes = [["pain", "Pain", "cmd_pain"], ["patisserie", "Pâtisserie", "cmd_patis"], ["gateau", "Gâteaux", "cmd_gateau"]];
+    var html = "", vide = true;
+    groupes.forEach(function (g) {
+      var q = j[g[2]] || {};
+      var lignes = state.produits.filter(function (p) { return natureDe(p) === g[0] && Number(q[p.id]) > 0; });
+      if (!lignes.length) return;
+      vide = false;
+      var tot = 0;
+      html += '<div class="scroll" style="margin-bottom:14px"><table class="prodtbl"><thead><tr><th>' + g[1] +
+        "</th><th>Quantité</th></tr></thead><tbody>" +
+        lignes.map(function (p) { tot += Number(q[p.id]); return "<tr><td>" + esc(p.nom) + "</td><td>" + q[p.id] + "</td></tr>"; }).join("") +
+        "</tbody><tfoot><tr><td>Total</td><td>" + tot + "</td></tr></tfoot></table></div>";
+    });
+    document.getElementById("prodRapport").innerHTML = vide ? '<p class="hint">Aucune commande pour ce jour.</p>' : html;
+    var pn = document.getElementById("prodNote");
+    pn.hidden = !j.note_gateau; pn.value = j.note_gateau ? "Précisions gâteaux : " + j.note_gateau : "";
+
+    /* gâteaux des sept jours qui suivent le jour affiché */
+    var av = [];
+    for (var k = 1; k <= 7; k++) {
+      var dk = plusJours(k, d), jk = jour(dk), qk = jk.cmd_gateau || {};
+      var l = state.produits.filter(function (p) { return Number(qk[p.id]) > 0; })
+        .map(function (p) { return esc(p.nom) + " × " + qk[p.id]; });
+      if (l.length) av.push("<div class=\"ligne\"><div><div class=\"nom\">" + libDate(dk) + '</div><div class="sous">' + l.join(" · ") +
+        (jk.note_gateau ? "<br>" + esc(jk.note_gateau) : "") + "</div></div></div>");
+    }
+    document.getElementById("prodAvenir").innerHTML = av.length ? av.join("") : '<p class="hint">Aucun gâteau commandé sur les sept jours suivants.</p>';
+
+    rendreChargement();
+  }
+
+  function texteProduction() {
+    var d = vue.dProd || demain(), j = jour(d), out = [];
+    [["Pain", "cmd_pain"], ["Pâtisserie", "cmd_patis"], ["Gâteaux", "cmd_gateau"]].forEach(function (g) {
+      var q = j[g[1]] || {};
+      var l = state.produits.filter(function (p) { return Number(q[p.id]) > 0; })
+        .map(function (p) { return "• " + p.nom + " : " + q[p.id]; });
+      if (l.length) out.push(g[0].toUpperCase() + "\n" + l.join("\n"));
+    });
+    if (!out.length) return null;
+    return "PRODUCTION POUR " + (state.reglages.nomDepot || "Danviller").toUpperCase() + "\nLivraison le " + libDate(d) +
+      "\n\n" + out.join("\n\n") + (j.note_gateau ? "\n\nPrécisions gâteaux : " + j.note_gateau : "");
+  }
+
+  function rendreChargement() {
+    var d = aujourdhui(), j = jour(d), cmd = commandeDu(j), charge = j.charge || {};
+    var valide = !!(j.livraison && j.livraison.par);
+    var verrou = valide && !estDirection();
+    document.getElementById("charTitre").textContent = "Chargement du " + libDate(d);
+    var etat = document.getElementById("charEtat");
+    etat.hidden = !valide;
+    etat.innerHTML = valide ? "Chargement validé par <b>" + esc(j.livraison.par) + "</b> à " + esc(j.livraison.h || "") +
+      (j.reception && j.reception.par ? "<br>Reçu à Danviller par <b>" + esc(j.reception.par) + "</b> à " + esc(j.reception.h || "") : "") : "";
+    var actifs = state.produits.filter(function (p) { return (cmd[p.id] || 0) > 0 || charge[p.id] !== undefined; });
+    var el = document.getElementById("charListe");
+    if (!actifs.length) { el.innerHTML = '<p class="hint">Rien à livrer aujourd\'hui.</p>'; document.getElementById("charValider").hidden = true; return; }
+    el.innerHTML = actifs.map(function (p) {
+      var n = charge[p.id] !== undefined ? Number(charge[p.id]) || 0 : cmd[p.id] || 0;
+      var ec = n - (cmd[p.id] || 0);
+      return '<div class="ligne' + (n ? "" : " vide") + '">' +
+        '<div><div class="nom">' + esc(p.nom) + '</div><div class="sous">commandé ' + (cmd[p.id] || 0) +
+        (ec ? ' · <span class="ecart">écart ' + (ec > 0 ? "+" : "") + ec + "</span>" : "") + "</div></div>" +
+        '<div class="compteur">' +
+        '<button type="button" data-mc="-" data-id="' + p.id + '" aria-label="Retirer"' + (verrou ? " disabled" : "") + '>−</button>' +
+        '<input type="number" min="0" inputmode="numeric" value="' + n + '" data-chg="' + p.id + '" aria-label="Chargé de ' + esc(p.nom) + '"' + (verrou ? " disabled" : "") + '>' +
+        '<button type="button" data-mc="+" data-id="' + p.id + '" aria-label="Ajouter"' + (verrou ? " disabled" : "") + '>+</button>' +
+        "</div></div>";
+    }).join("");
+    var b = document.getElementById("charValider");
+    b.hidden = verrou; b.textContent = valide ? "Valider à nouveau (correction)" : "Valider le chargement";
+  }
+  function chargeComplet(j) {
+    var cmd = commandeDu(j), c = Object.assign({}, j.charge || {});
+    state.produits.forEach(function (p) { if (c[p.id] === undefined && (cmd[p.id] || 0) > 0) c[p.id] = cmd[p.id]; });
+    return c;
+  }
+  function majCharge(pid, delta, valeur) {
+    var d = aujourdhui(), j = jour(d);
+    if (j.livraison && j.livraison.par && !estDirection()) return;
+    var c = chargeComplet(j);
+    var n = valeur !== undefined ? valeur : (Number(c[pid]) || 0) + delta;
+    c[pid] = Math.max(0, Math.round(n) || 0);
+    ecrireJour(d, { charge: c });
+  }
+
   function rendreProduits() {
     document.getElementById("prodListe").innerHTML = state.produits.map(function (p) {
-      var patis = p.nature === "patisserie";
+      var nat = natureDe(p), patis = nat === "patisserie";
       return '<div class="setrow" data-id="' + p.id + '">' +
         '<input type="text" value="' + esc(p.nom) + '" data-f="nom" aria-label="Nom">' +
         '<select data-f="nature" aria-label="Nature">' +
-        '<option value="pain"' + (patis ? "" : " selected") + ">Pain</option>" +
-        '<option value="patisserie"' + (patis ? " selected" : "") + ">Pâtisserie</option></select>" +
+        '<option value="pain"' + (nat === "pain" ? " selected" : "") + ">Pain</option>" +
+        '<option value="patisserie"' + (patis ? " selected" : "") + ">Pâtisserie</option>" +
+        '<option value="gateau"' + (nat === "gateau" ? " selected" : "") + ">Gâteau (48 h)</option></select>" +
         '<span class="lbl">prix</span>' +
         '<input type="number" step="0.05" min="0" value="' + p.prix.toFixed(2) + '" data-f="prix" aria-label="Prix">' +
         (patis ? '<span class="lbl">il en faut</span>' +
@@ -750,14 +1061,15 @@
       return '<div class="setrow" data-id="' + p.id + '">' +
         '<input type="text" value="' + esc(p.nom) + '" data-g="nom" aria-label="Prénom">' +
         '<select data-g="role" aria-label="Rôle">' +
-        '<option value="vente"' + (p.role !== "direction" ? " selected" : "") + ">Vente</option>" +
+        '<option value="vente"' + (p.role === "vente" ? " selected" : "") + ">Vente</option>" +
+        '<option value="fournil"' + (p.role === "fournil" ? " selected" : "") + ">Fournil / livreur</option>" +
         '<option value="direction"' + (p.role === "direction" ? " selected" : "") + ">Direction</option></select>" +
         '<span class="lbl">code</span>' +
         '<input type="text" class="mono" value="' + esc(p.code) + '" data-g="code" inputmode="numeric" maxlength="6" style="width:86px" aria-label="Code">' +
         (state.moi && state.moi.id === p.id ? '<span class="lbl">vous</span>' :
           '<button class="del" data-delg="' + p.id + '" aria-label="Supprimer">×</button>') + "</div>";
     }).join("");
-    [["grPain", "groupePain"], ["grPatis", "groupePatis"], ["nomDepot", "nomDepot"]].forEach(function (c) {
+    [["grPain", "groupePain"], ["grPatis", "groupePatis"], ["nomDepot", "nomDepot"], ["hPain", "heurePain"], ["hPatis", "heurePatis"], ["grFournil", "groupeFournil"]].forEach(function (c) {
       var el = document.getElementById(c[0]);
       if (el && document.activeElement !== el) el.value = state.reglages[c[1]] || "";
     });
@@ -766,11 +1078,24 @@
   /* ---------- interactions commande ---------- */
   document.getElementById("cr-pain").addEventListener("click", function () { vue.nature = "pain"; rendreCommande(); });
   document.getElementById("cr-patis").addEventListener("click", function () { vue.nature = "patisserie"; rendreCommande(); });
+  document.getElementById("cr-gateau").addEventListener("click", function () { vue.nature = "gateau"; rendreCommande(); });
   document.getElementById("remplir").addEventListener("click", remplirBesoins);
+  document.getElementById("dGateau").addEventListener("change", function () {
+    if (this.value && this.value < dGateauMin()) {
+      window.alert("Un gâteau se commande au moins 48 h à l'avance : au plus tôt pour le " + libDate(dGateauMin()) + ".");
+      this.value = dGateauMin();
+    }
+    vue.dGateau = this.value || dGateauMin(); rendreCommande();
+  });
+  document.getElementById("noteGateau").addEventListener("change", function () {
+    var d = dateCmd(); if (commandeFermee("gateau", d)) return;
+    ecrireJour(d, { note_gateau: this.value.trim().slice(0, 500) });
+  });
 
   function majQte(pid, delta, valeur) {
-    var d = demain(), j = jour(d);
-    var champ = vue.nature === "pain" ? "cmd_pain" : "cmd_patis";
+    var nat = vue.nature, d = dateCmd(), j = jour(d);
+    if (commandeFermee(nat, d)) { rendreCommande(); return; }
+    var champ = CHAMP[nat];
     var q = Object.assign({}, j[champ] || {});
     var n = valeur !== undefined ? valeur : (Number(q[pid]) || 0) + delta;
     /* on garde le zéro plutôt que d'ôter la clé : une fusion n'efface rien,
@@ -810,13 +1135,52 @@
     ecrireJour(aujourdhui(), { caisse: v });
   });
 
+  /* ---------- interactions réception ---------- */
+  document.getElementById("recepListe").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-mr]"); if (!b) return;
+    majRecu(b.dataset.id, b.dataset.mr === "+" ? 1 : -1);
+  });
+  document.getElementById("recepListe").addEventListener("change", function (ev) {
+    var i = ev.target.closest("input[data-rec]"); if (!i) return;
+    majRecu(i.dataset.rec, 0, Number(i.value) || 0);
+  });
+  document.getElementById("recepValider").addEventListener("click", function () {
+    var d = aujourdhui(), j = jour(d);
+    if (!window.confirm("Valider la réception du " + libDate(d) + " ?\nLes quantités affichées deviennent le bon de livraison.")) return;
+    ecrireJour(d, { livre: bonComplet(j), reception: { par: state.moi.nom, h: heureMaintenant() } });
+  });
+
+  /* ---------- interactions fournil ---------- */
+  document.getElementById("dProd").addEventListener("change", function () { vue.dProd = this.value || demain(); rendreFournil(); });
+  document.getElementById("prodPrec").addEventListener("click", function () { vue.dProd = plusJours(-1, vue.dProd || demain()); rendreFournil(); });
+  document.getElementById("prodSuiv").addEventListener("click", function () { vue.dProd = plusJours(1, vue.dProd || demain()); rendreFournil(); });
+  document.getElementById("prodImprimer").addEventListener("click", function () { window.print(); });
+  document.getElementById("prodPartage").addEventListener("click", function () {
+    var t = texteProduction(); if (!t) { window.alert("Aucune commande pour ce jour."); return; }
+    if (navigator.share) navigator.share({ text: t }).catch(function () {});
+    else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+  });
+  document.getElementById("charListe").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-mc]"); if (!b) return;
+    majCharge(b.dataset.id, b.dataset.mc === "+" ? 1 : -1);
+  });
+  document.getElementById("charListe").addEventListener("change", function (ev) {
+    var i = ev.target.closest("input[data-chg]"); if (!i) return;
+    majCharge(i.dataset.chg, 0, Number(i.value) || 0);
+  });
+  document.getElementById("charValider").addEventListener("click", function () {
+    var d = aujourdhui(), j = jour(d);
+    if (!window.confirm("Valider le chargement du " + libDate(d) + " ?")) return;
+    ecrireJour(d, { charge: chargeComplet(j), livraison: { par: state.moi.nom, h: heureMaintenant() } });
+  });
+
   /* ---------- envoi ---------- */
   function envoyer(canal) {
     var txt = texteCommande();
     if (!txt) { window.alert("La commande est vide."); return; }
     if (canal !== "copier") {
-      var marque = {}; marque[vue.nature === "pain" ? "envoi_pain" : "envoi_patis"] = new Date().toTimeString().slice(0, 5);
-      ecrireJour(demain(), marque);
+      var marque = {}; marque[ENVOI[vue.nature]] = heureMaintenant();
+      ecrireJour(dateCmd(), marque);
     }
     if (canal === "copier") {
       if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () {
@@ -847,7 +1211,7 @@
     var row = ev.target.closest(".setrow");
     var p = state.produits.find(function (x) { return x.id === row.dataset.id; }); if (!p) return;
     if (f === "nom") { var n = ev.target.value.trim(); if (!n) { ev.target.value = p.nom; return; } p.nom = n; }
-    else if (f === "nature") p.nature = ev.target.value === "patisserie" ? "patisserie" : "pain";
+    else if (f === "nature") { p.nature = natureDe({ nature: ev.target.value }); rendreProduits(); }
     else if (f === "cible") p.cible = Math.max(0, Math.round(Number(ev.target.value) || 0));
     else p.prix = Math.max(0, Number(ev.target.value) || 0);
     ecrireProduit(p);
@@ -864,7 +1228,7 @@
     while (state.produits.some(function (x) { return x.id === id; })) { id = base + "-" + k++; }
     var ordre = state.produits.length ? Math.max.apply(null, state.produits.map(function (x) { return x.ordre || 0; })) + 10 : 10;
     ecrireProduit({ id: id, nom: nom, prix: prix, ordre: ordre,
-                    nature: document.getElementById("newNature").value === "patisserie" ? "patisserie" : "pain",
+                    nature: natureDe({ nature: document.getElementById("newNature").value }),
                     cible: 0 });
     document.getElementById("newNom").value = ""; document.getElementById("newPrix").value = "";
     document.getElementById("newNom").focus();
@@ -881,7 +1245,7 @@
         window.alert("Gardez au moins une personne en direction.");
         ev.target.value = "direction"; return;
       }
-      p.role = ev.target.value === "direction" ? "direction" : "vente";
+      p.role = roleDe(ev.target.value);
     } else p.code = ev.target.value.replace(/\D/g, "").slice(0, 6);
     ecrireAcces(p);
     if (state.moi && state.moi.id === p.id) { state.moi = p; document.getElementById("moi").textContent = p.nom; }
@@ -896,7 +1260,7 @@
   });
   document.getElementById("addGens").addEventListener("click", function () {
     var nom = document.getElementById("newGens").value.trim(); if (!nom) return;
-    var role = document.getElementById("newRole").value === "direction" ? "direction" : "vente";
+    var role = roleDe(document.getElementById("newRole").value);
     var base = slug(nom), id = base, k = 2;
     while (state.acces.some(function (x) { return x.id === id; })) { id = base + "-" + k++; }
     var code = String(Math.floor(1000 + Math.random() * 9000));
@@ -908,6 +1272,14 @@
   document.getElementById("grPain").addEventListener("change", function () { ecrireReglages({ groupePain: this.value.trim() }); });
   document.getElementById("grPatis").addEventListener("change", function () { ecrireReglages({ groupePatis: this.value.trim() }); });
   document.getElementById("nomDepot").addEventListener("change", function () { ecrireReglages({ nomDepot: this.value.trim() }); });
+  document.getElementById("grFournil").addEventListener("change", function () { ecrireReglages({ groupeFournil: this.value.trim() }); });
+  ["hPain", "hPatis"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", function () {
+      var v = Math.round(Number(this.value));
+      var r = {}; r[id === "hPain" ? "heurePain" : "heurePatis"] = this.value === "" || isNaN(v) ? "" : Math.min(23, Math.max(0, v));
+      ecrireReglages(r); rendre();
+    });
+  });
 
   /* ---------- bilan ---------- */
   var histo = { charge: false, encours: false, jours: {}, semaineOuverte: null };
@@ -960,13 +1332,13 @@
       var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
       var w = semaineISO(d); if (an && w.an !== an) return;
       var J = histo.jours[date] || {};
-      var cm = J.cmd_pain || {}, ca = J.cmd_patis || {}, lv = J.livre || {}, iv = J.invendu || {};
+      var cmdJ = commandeDu(J), iv = J.invendu || {};
       semaines[w.cle] = { an: w.an, no: w.no };
       if (!parSem[w.cle]) parSem[w.cle] = { l: 0, i: 0, th: 0, reel: 0, prods: {} };
 
       var actif = false;
       state.produits.forEach(function (p) {
-        var l = lv[p.id] !== undefined ? Number(lv[p.id]) : ((Number(cm[p.id]) || 0) + (Number(ca[p.id]) || 0));
+        var l = livreDu(J, p.id, cmdJ);
         var i = Number(iv[p.id]) || 0;
         if (!l && !i) return;
         actif = true;
@@ -1074,16 +1446,17 @@
   });
 
   /* ---------- onglets ---------- */
-  var onglets = [["tab-cmd", "v-cmd"], ["tab-soir", "v-soir"], ["tab-bilan", "v-bilan"], ["tab-prod", "v-prod"], ["tab-equipe", "v-equipe"]];
-  onglets.forEach(function (o) {
-    document.getElementById(o[0]).addEventListener("click", function () {
-      onglets.forEach(function (x) {
-        var s = x[0] === o[0];
-        document.getElementById(x[0]).setAttribute("aria-selected", s ? "true" : "false");
-        document.getElementById(x[1]).hidden = !s;
-      });
-      if (o[0] === "tab-bilan") chargerBilan(false);
+  var onglets = [["tab-fournil", "v-fournil"], ["tab-cmd", "v-cmd"], ["tab-recep", "v-recep"], ["tab-soir", "v-soir"], ["tab-bilan", "v-bilan"], ["tab-prod", "v-prod"], ["tab-equipe", "v-equipe"]];
+  function choisirOnglet(id) {
+    onglets.forEach(function (x) {
+      var s = x[0] === id;
+      document.getElementById(x[0]).setAttribute("aria-selected", s ? "true" : "false");
+      document.getElementById(x[1]).hidden = !s;
     });
+    if (id === "tab-bilan") chargerBilan(false);
+  }
+  onglets.forEach(function (o) {
+    document.getElementById(o[0]).addEventListener("click", function () { choisirOnglet(o[0]); });
   });
 
   demarrer();
