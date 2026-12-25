@@ -27,9 +27,19 @@ Décidé avec Adrien le 25/12/2026 : la Société Adrien Tarnus (fournil de Long
 - Virement de Margot Tarnus reçu sur le compte d'Adrien Tarnus (vérifié sur la banque, pas seulement dans Pennylane).
 - Recette attendue vs caisse Flatpay de Danviller, cumul de la semaine.
 
+## Catalogue (25/12/2026)
+
+Repris de la caisse Flatpay de Longuyon (`catalogue_flatpay_longuyon_2026-12-25.csv`) : **94 produits en base** (26 fiches de septembre mises à jour, 68 ajoutées) — pains 28, viennoiseries 21, pâtisserie 26 (éclairs gardés par parfum), snacking 16, gâteaux 3. Exclus : prix libres, anti-gaspi, lot 3+1, sac, formules/menus, photo alimentaire, gâteau sur devis, boissons, Noël.
+- **Snacking** : fabriqué à Longuyon, commandé la veille **avant 12 h** avec le pain ; poste « Snacking » dans le rapport du fournil.
+- **Poste « Fait à Danviller »** : pour ce qui sera produit sur place plus tard. Le produit reste dans la commande, le soir, la recette attendue et le bilan, mais sort du rapport du fournil, du chargement, de la réception — donc de la facture intragroupe. Il suffit de changer le poste dans l'onglet Produits.
+- **Grandes tartes** (tarte citron meringuée, flan entier, tarte aux pommes, tarte aux fruits, tropézienne entière) : **48 h** comme les gâteaux (Adrien, 25/12).
+- **Gâteau urgent < 48 h** : seulement si Danviller appelle et que Longuyon accepte. Saisi par la production (ou la direction) dans l'écran Fournil, pour aujourd'hui ou demain ; tracé dans les précisions gâteaux « URGENT … validé par [nom] à [heure] ». Les vendeuses ne peuvent pas passer outre les 48 h.
+- Restent de septembre, hors caisse : 3 merveilleux (à garder ou supprimer).
+
 ## Questions encore ouvertes
 
 - Taux de cession (Charlotte).
-- Qui livre, et à quelle heure limite se ferment les commandes du lendemain ?
 - Les gâteaux sur commande d'un client particulier passent-ils aussi par l'application (nom du client, acompte) ?
 - Seuil d'alerte d'écart de caisse.
+- Boissons : achetées par Danviller ou fournies par Longuyon (à facturer) ?
+- Parts de gâteau / layer cake / pièce montée : mis en 48 h — à confirmer.

@@ -234,7 +234,7 @@
     <p class="hint" id="cmdSous">—</p>
 
     <div class="creneaux">
-      <button type="button" id="cr-pain" class="is-on">Pain</button>
+      <button type="button" id="cr-pain" class="is-on">Pain et snacking</button>
       <button type="button" id="cr-patis">Pâtisserie</button>
       <button type="button" id="cr-gateau">Gâteaux · 48 h</button>
     </div>
@@ -299,6 +299,7 @@
         <button type="button" data-poste="boulangerie">Boulangerie</button>
         <button type="button" data-poste="viennoiserie">Viennoiserie</button>
         <button type="button" data-poste="patisserie">Pâtisserie</button>
+        <button type="button" data-poste="snacking">Snacking</button>
       </div>
       <div id="prodRapport"></div>
       <textarea class="note" id="prodNote" readonly hidden aria-label="Précisions gâteaux"></textarea>
@@ -310,6 +311,17 @@
     <div class="block no-print">
       <h2 class="sec">Gâteaux des jours suivants</h2>
       <div id="prodAvenir"></div>
+    </div>
+    <div class="block no-print" id="urgBloc" hidden>
+      <h2 class="sec">Gâteau urgent (moins de 48 h)</h2>
+      <p class="hint">Seulement après un appel de Danviller, et si le fournil peut le faire. L'urgence est enregistrée avec votre nom et l'heure.</p>
+      <div class="setrow">
+        <select id="urgProd" aria-label="Gâteau"></select>
+        <input type="date" id="urgDate" aria-label="Pour le">
+        <input type="number" id="urgQte" min="1" value="1" inputmode="numeric" aria-label="Quantité" style="width:70px">
+        <input type="text" id="urgNote" maxlength="120" placeholder="Précision (client, inscription…)" aria-label="Précision">
+      </div>
+      <div class="envoi"><button class="primary" id="urgValider">Valider l'urgence</button></div>
     </div>
     <div class="block no-print">
       <h2 class="sec" id="charTitre">Chargement du jour</h2>
@@ -518,9 +530,12 @@
   function roleDe(v) { return v === "direction" || v === "fournil" || v === "livreur" ? v : "vente"; }
   var LIB_ROLE = { direction: "direction", vente: "vente", fournil: "production", livreur: "livreur" };
   /* poste de production : qui fabrique le produit au fournil */
-  var POSTES = [["boulangerie", "Boulangerie"], ["viennoiserie", "Viennoiserie"], ["patisserie", "Pâtisserie"]];
+  var POSTES = [["boulangerie", "Boulangerie"], ["viennoiserie", "Viennoiserie"], ["patisserie", "Pâtisserie"], ["snacking", "Snacking"]];
+  /* « fait à Danviller » : vendu et suivi comme les autres, mais ni produit, ni livré, ni facturé par Longuyon */
+  var POSTES_CHOIX = POSTES.concat([["danvillers", "Fait à Danviller"]]);
+  function surPlace(p) { return p.poste === "danvillers"; }
   function posteDe(p) {
-    if (p.poste === "boulangerie" || p.poste === "viennoiserie" || p.poste === "patisserie") return p.poste;
+    if (POSTES_CHOIX.some(function (x) { return x[0] === p.poste; })) return p.poste;
     return natureDe(p) === "pain" ? "boulangerie" : "patisserie";
   }
 
@@ -707,7 +722,7 @@
        on ne recommande que la différence avec ce qu'on veut avoir */
     var reste = (jour(aujourdhui()).invendu) || {};
 
-    document.getElementById("cr-pain").textContent = "Pain · avant " + heurePain() + " h";
+    document.getElementById("cr-pain").textContent = "Pain et snacking · avant " + heurePain() + " h";
     document.getElementById("cr-patis").textContent = "Pâtisserie · avant " + heurePatis() + " h";
     document.getElementById("cmdTitre").textContent =
       (pain ? "Pain pour " : gat ? "Gâteaux pour " : "Pâtisserie pour ") + libDate(d);
@@ -906,6 +921,7 @@
     etat.hidden = !info.length; etat.innerHTML = info.join("<br>");
 
     var actifs = state.produits.filter(function (p) {
+      if (surPlace(p)) return false;
       return (cmd[p.id] || 0) > 0 || charge[p.id] !== undefined || livre[p.id] !== undefined;
     });
     var el = document.getElementById("recepListe"), total = 0;
@@ -939,7 +955,7 @@
   function bonComplet(j) {
     var cmd = commandeDu(j), charge = j.charge || {}, livre = Object.assign({}, j.livre || {});
     state.produits.forEach(function (p) {
-      if (livre[p.id] !== undefined) return;
+      if (surPlace(p) || livre[p.id] !== undefined) return;
       var a = charge[p.id] !== undefined ? Number(charge[p.id]) || 0 : cmd[p.id] || 0;
       if (a || charge[p.id] !== undefined) livre[p.id] = a;
     });
@@ -974,7 +990,7 @@
       return [x[0], x[1], state.produits.filter(function (p) {
         return posteDe(p) === x[0] && ((cmdJ[p.id] || 0) - (Number(cg[p.id]) || 0)) > 0; }), false];
     });
-    groupes.push(["patisserie", "Gâteaux sur commande", state.produits.filter(function (p) { return Number(cg[p.id]) > 0; }), true]);
+    groupes.push(["patisserie", "Gâteaux sur commande", state.produits.filter(function (p) { return !surPlace(p) && Number(cg[p.id]) > 0; }), true]);
     var html = "", vide = true;
     groupes.forEach(function (g) {
       if (vue.poste && g[0] !== vue.poste) return;
@@ -997,14 +1013,41 @@
     var av = [];
     for (var k = 1; k <= 7; k++) {
       var dk = plusJours(k, d), jk = jour(dk), qk = jk.cmd_gateau || {};
-      var l = state.produits.filter(function (p) { return Number(qk[p.id]) > 0; })
+      var l = state.produits.filter(function (p) { return !surPlace(p) && Number(qk[p.id]) > 0; })
         .map(function (p) { return esc(p.nom) + " × " + qk[p.id]; });
       if (l.length) av.push("<div class=\"ligne\"><div><div class=\"nom\">" + libDate(dk) + '</div><div class="sous">' + l.join(" · ") +
         (jk.note_gateau ? "<br>" + esc(jk.note_gateau) : "") + "</div></div></div>");
     }
     document.getElementById("prodAvenir").innerHTML = av.length ? av.join("") : '<p class="hint">Aucun gâteau commandé sur les sept jours suivants.</p>';
 
+    rendreUrgence();
     rendreChargement();
+  }
+
+  /* gâteau à moins de 48 h : accordé par la production de Longuyon (ou la direction) après appel de Danviller */
+  function peutUrgence() { return state.moi && (state.moi.role === "fournil" || state.moi.role === "direction"); }
+  function rendreUrgence() {
+    var bloc = document.getElementById("urgBloc"); bloc.hidden = !peutUrgence(); if (bloc.hidden) return;
+    var sel = document.getElementById("urgProd"), garde = sel.value;
+    sel.innerHTML = state.produits.filter(function (p) { return natureDe(p) === "gateau" && !surPlace(p); })
+      .map(function (p) { return '<option value="' + p.id + '">' + esc(p.nom) + "</option>"; }).join("");
+    if (garde) sel.value = garde;
+    var di = document.getElementById("urgDate"); di.min = aujourdhui(); di.max = plusJours(1, aujourdhui());
+    if (!di.value || di.value < di.min || di.value > di.max) di.value = demain();
+  }
+  function validerUrgence() {
+    if (!peutUrgence()) return;
+    var pid = document.getElementById("urgProd").value, d = document.getElementById("urgDate").value;
+    var q = Math.round(Number(document.getElementById("urgQte").value)) || 0;
+    var note = document.getElementById("urgNote").value.trim();
+    var p = state.produits.find(function (x) { return x.id === pid; });
+    if (!p || !d || q < 1) { window.alert("Choisissez le gâteau, le jour et la quantité."); return; }
+    if (d < aujourdhui() || d > plusJours(1, aujourdhui())) { window.alert("Au-delà de 48 h, la commande se passe normalement depuis Danviller."); return; }
+    if (!window.confirm("Valider l'urgence : " + p.nom + " × " + q + " pour le " + libDate(d) + " ?")) return;
+    var j = jour(d), cg = {}; cg[pid] = (Number((j.cmd_gateau || {})[pid]) || 0) + q;
+    var ligne = "URGENT " + p.nom + " × " + q + " validé par " + state.moi.nom + " à " + heureMaintenant() + (note ? " : " + note : "");
+    ecrireJour(d, { cmd_gateau: cg, note_gateau: ((j.note_gateau || "") + (j.note_gateau ? " | " : "") + ligne).slice(0, 1000) });
+    document.getElementById("urgNote").value = ""; document.getElementById("urgQte").value = 1;
   }
 
   function texteProduction() {
@@ -1015,7 +1058,7 @@
         .map(function (p) { return "• " + p.nom + " : " + ((cmdJ[p.id] || 0) - (Number(cg[p.id]) || 0)); });
       if (l.length) out.push(x[1].toUpperCase() + "\n" + l.join("\n"));
     });
-    var lg = state.produits.filter(function (p) { return Number(cg[p.id]) > 0; }).map(function (p) { return "• " + p.nom + " : " + cg[p.id]; });
+    var lg = state.produits.filter(function (p) { return !surPlace(p) && Number(cg[p.id]) > 0; }).map(function (p) { return "• " + p.nom + " : " + cg[p.id]; });
     if (lg.length) out.push("GÂTEAUX SUR COMMANDE\n" + lg.join("\n"));
     if (!out.length) return null;
     return "PRODUCTION POUR " + (state.reglages.nomDepot || "Danviller").toUpperCase() + "\nLivraison le " + libDate(d) +
@@ -1031,7 +1074,7 @@
     etat.hidden = !valide;
     etat.innerHTML = valide ? "Chargement validé par <b>" + esc(j.livraison.par) + "</b> à " + esc(j.livraison.h || "") +
       (j.reception && j.reception.par ? "<br>Reçu à Danviller par <b>" + esc(j.reception.par) + "</b> à " + esc(j.reception.h || "") : "") : "";
-    var actifs = state.produits.filter(function (p) { return (cmd[p.id] || 0) > 0 || charge[p.id] !== undefined; });
+    var actifs = state.produits.filter(function (p) { return !surPlace(p) && ((cmd[p.id] || 0) > 0 || charge[p.id] !== undefined); });
     var el = document.getElementById("charListe");
     if (!actifs.length) { el.innerHTML = '<p class="hint">Rien à livrer aujourd\'hui.</p>'; document.getElementById("charValider").hidden = true; return; }
     el.innerHTML = actifs.map(function (p) {
@@ -1051,7 +1094,7 @@
   }
   function chargeComplet(j) {
     var cmd = commandeDu(j), c = Object.assign({}, j.charge || {});
-    state.produits.forEach(function (p) { if (c[p.id] === undefined && (cmd[p.id] || 0) > 0) c[p.id] = cmd[p.id]; });
+    state.produits.forEach(function (p) { if (!surPlace(p) && c[p.id] === undefined && (cmd[p.id] || 0) > 0) c[p.id] = cmd[p.id]; });
     return c;
   }
   function majCharge(pid, delta, valeur) {
@@ -1072,7 +1115,7 @@
         '<option value="pain"' + (nat === "pain" ? " selected" : "") + ">Pain</option>" +
         '<option value="patisserie"' + (patis ? " selected" : "") + ">Pâtisserie</option>" +
         '<option value="gateau"' + (nat === "gateau" ? " selected" : "") + ">Gâteau (48 h)</option></select>" +
-        '<select data-f="poste" aria-label="Poste de production">' + POSTES.map(function (x) {
+        '<select data-f="poste" aria-label="Poste de production">' + POSTES_CHOIX.map(function (x) {
           return '<option value="' + x[0] + '"' + (posteDe(p) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>" +
         '<span class="lbl">prix</span>' +
         '<input type="number" step="0.05" min="0" value="' + p.prix.toFixed(2) + '" data-f="prix" aria-label="Prix">' +
@@ -1474,6 +1517,7 @@
 
   document.getElementById("anneeSel").addEventListener("change", function () { histo.semaineOuverte = null; rendreBilan(); });
   document.getElementById("recharger").addEventListener("click", function () { chargerBilan(true); });
+  document.getElementById("urgValider").addEventListener("click", validerUrgence);
   document.getElementById("tblSem").addEventListener("click", function (ev) {
     var tr = ev.target.closest("tr[data-sem]"); if (!tr) return;
     histo.semaineOuverte = histo.semaineOuverte === tr.dataset.sem ? null : tr.dataset.sem;
