@@ -304,3 +304,32 @@ function traiterBouton(q) {
   repondreBouton('Chargement validé.');
   envoyerGroupe('✅ Chargement du ' + d.split('-').reverse().join('/') + ' validé par ' + qui + ' à ' + h + '.');
 }
+
+/* =====================================================================
+ * MENU — à lancer une fois : bouton « Menu » (liste des commandes)
+ * + clavier permanent en bas du groupe + message épinglé
+ * ===================================================================== */
+function configurerMenu() {
+  var props = PropertiesService.getScriptProperties();
+  var api = 'https://api.telegram.org/bot' + (props.getProperty('TOKEN') || '').trim() + '/';
+  function appel(m, corps) {
+    return JSON.parse(UrlFetchApp.fetch(api + m, { method: 'post', contentType: 'application/json',
+      payload: JSON.stringify(corps), muteHttpExceptions: true }).getContentText());
+  }
+  var cmds = [
+    { command: 'chargement', description: 'Voir et valider le chargement du camion' },
+    { command: 'ruptures', description: 'Produits bloqués en ce moment' },
+    { command: 'rupture', description: 'Bloquer un produit : /rupture baguette' },
+    { command: 'dispo', description: 'Débloquer un produit : /dispo baguette' }
+  ];
+  Logger.log(JSON.stringify(appel('setMyCommands', { commands: cmds })));
+  Logger.log(JSON.stringify(appel('setMyCommands', { commands: cmds, scope: { type: 'all_group_chats' } })));
+  Logger.log(JSON.stringify(appel('setChatMenuButton', { menu_button: { type: 'commands' } })));
+  var m = appel('sendMessage', {
+    chat_id: props.getProperty('CHAT_ID'),
+    text: '📋 Fournil — Danvillers\n\n🚚 /chargement : voir et valider le camion (Ludo)\n📦 /ruptures : ce qui est bloqué\n\nRuptures et manquants : appli, onglet Fournil.',
+    reply_markup: { keyboard: [[{ text: '/chargement' }, { text: '/ruptures' }]], resize_keyboard: true, is_persistent: true }
+  });
+  Logger.log(JSON.stringify(m.ok ? 'message ok' : m));
+  if (m.ok) Logger.log(JSON.stringify(appel('pinChatMessage', { chat_id: props.getProperty('CHAT_ID'), message_id: m.result.message_id, disable_notification: true })));
+}
