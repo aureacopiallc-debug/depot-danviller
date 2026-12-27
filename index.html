@@ -1109,14 +1109,21 @@
     var b = ev.target.closest("button[data-rm]"); if (!b || state.local) return;
     var p = state.produits.find(function (x) { return x.id === b.dataset.rm; }); if (!p) return;
     var qui = state.moi ? state.moi.nom : "";
-    if ((vue.rmMode || "rupture") === "rupture") {
-      if (!window.confirm("Mettre « " + p.nom + " » en rupture ?\nIl sera bloqué à Damvillers jusqu'à « Dispo ».")) return;
+    async function bloquer() {
       var now = new Date(), depuis = String(now.getDate()).padStart(2, "0") + "/" + String(now.getMonth() + 1).padStart(2, "0") + " à " + heureMaintenant();
       try { await state.db.doc("depot_ruptures/" + p.id).set({ nom: p.nom, depuis: depuis, par: qui }); }
       catch (e) { window.alert("Non enregistré. Vérifiez la connexion."); return; }
       annoncerTelegram("⛔ RUPTURE : " + p.nom + "\nBloqué à Damvillers jusqu'à nouvel ordre.\nSignalé par " + qui);
+    }
+    if ((vue.rmMode || "rupture") === "rupture") {
+      if (!window.confirm("Mettre « " + p.nom + " » en rupture ?\nIl sera bloqué à Damvillers jusqu'à « Dispo ».")) return;
+      await bloquer();
     } else {
       var dL = dateLivraisonOuverte(), c = chargeComplet(jour(dL)), avant = Number(c[p.id]) || 0;
+      if (avant <= 0) {
+        if (window.confirm("Rien de prévu pour « " + p.nom + " » sur la livraison du " + libDate(dL) + ".\nLe bloquer jusqu'à « Dispo » ?")) await bloquer();
+        return;
+      }
       var rep = window.prompt("Combien de « " + p.nom + " » manquent sur la livraison du " + libDate(dL) + " ?\n(prévu : " + avant + ")", "");
       if (rep === null) return;
       var n = Math.round(Number(String(rep).replace(",", ".")));
@@ -1124,6 +1131,7 @@
       c[p.id] = avant - n;
       await ecrireJour(dL, { charge: c });
       annoncerTelegram("⚠️ MANQUANT — livraison du " + libDate(dL) + "\n" + p.nom + " : " + n + " en moins (" + (avant - n) + " au lieu de " + avant + ")\nNon facturé. Signalé par " + qui);
+      if (!(state.ruptures || {})[p.id] && window.confirm("Le bloquer aussi jusqu'à « Dispo » ?")) await bloquer();
     }
   });
   document.getElementById("rmListe").addEventListener("click", async function (ev) {
