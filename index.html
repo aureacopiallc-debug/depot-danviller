@@ -18,6 +18,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Karla:wght@400;500;600;700&display=swap">
 
 <style>
+  .ligne.en-rupture { opacity: .55; } .ligne.en-rupture .nom { text-decoration: line-through; }
+  .rupture { color: var(--alert); font-weight: 700; }
   .envoi button:disabled { opacity: .35; cursor: not-allowed; }
   /* Pas de zoom : ni au double appui, ni au pincement, ni à l'entrée dans un champ (iOS zoome sous 16 px) */
   html, body { touch-action: pan-x pan-y; }
@@ -437,7 +439,7 @@
   "use strict";
 
   var SESSION_H = 14;
-  var state = { produits: [], jours: {}, acces: [], reglages: {}, db: null, local: false, moi: null };
+  var state = { produits: [], jours: {}, acces: [], reglages: {}, ruptures: {}, db: null, local: false, moi: null };
   var vue = { nature: "pain", dGateau: null, dProd: null, poste: "" };
   var portePersonne = null;
 
@@ -472,6 +474,7 @@
     var h = new Date().getHours();
     return nature === "pain" ? h >= heurePain() : h >= heurePatis();
   }
+  function enRupture(id) { return !!(state.ruptures && state.ruptures[id]); }
   function commandeEnvoyee(nature, date) { var j = state.jours[date] || {}; return !!j[ENVOI[nature]]; }
   /* ce qui est commandé pour un jour, toutes natures confondues */
   function commandeDu(j) {
@@ -582,6 +585,12 @@
       state.jours = j;
       if (state.moi) rendre();
     }, function () { majSync(true); });
+
+    db.collection("depot_ruptures").onSnapshot(function (snap) {
+      var r = {}; snap.docs.forEach(function (d) { r[d.id] = d.data() || {}; });
+      state.ruptures = r;
+      if (state.moi) rendre();
+    }, function () {});
 
     db.doc("depot_reglages/general").onSnapshot(function (d) {
       state.reglages = d.exists ? (d.data() || {}) : {};
@@ -768,7 +777,8 @@
 
     var total = 0;
     el.innerHTML = liste.map(function (p) {
-      var n = Number(q[p.id]) || 0; total += n;
+      var rup = enRupture(p.id), bloque = ferme || rup;
+      var n = rup ? 0 : (Number(q[p.id]) || 0); total += n;
       var sous;
       if (nat !== "patisserie") {
         sous = euros(p.prix) + " l'unité";
@@ -778,13 +788,14 @@
         sous = "reste " + r + " en vitrine" +
           (p.cible ? ' · il en faut ' + p.cible + ' → <span class="sugg">' + besoin + " à commander</span>" : "");
       }
-      return '<div class="ligne' + (n ? "" : " vide") + '">' +
+      if (rup) { var ru = state.ruptures[p.id]; sous = '<span class="rupture">En rupture depuis le ' + esc(ru.depuis || "") + " — ne pas commander</span>"; }
+      return '<div class="ligne' + (n ? "" : " vide") + (rup ? " en-rupture" : "") + '">' +
         '<div><div class="nom">' + esc(p.nom) + '</div>' +
         '<div class="sous">' + sous + "</div></div>" +
         '<div class="compteur">' +
-        '<button type="button" data-m="-" data-id="' + p.id + '" aria-label="Retirer un ' + esc(p.nom) + '"' + (ferme ? " disabled" : "") + '>−</button>' +
-        '<input type="number" min="0" inputmode="numeric" value="' + n + '" data-q="' + p.id + '" aria-label="Quantité de ' + esc(p.nom) + '"' + (ferme ? " disabled" : "") + '>' +
-        '<button type="button" data-m="+" data-id="' + p.id + '" aria-label="Ajouter un ' + esc(p.nom) + '"' + (ferme ? " disabled" : "") + '>+</button>' +
+        '<button type="button" data-m="-" data-id="' + p.id + '" aria-label="Retirer un ' + esc(p.nom) + '"' + (bloque ? " disabled" : "") + '>−</button>' +
+        '<input type="number" min="0" inputmode="numeric" value="' + n + '" data-q="' + p.id + '" aria-label="Quantité de ' + esc(p.nom) + '"' + (bloque ? " disabled" : "") + '>' +
+        '<button type="button" data-m="+" data-id="' + p.id + '" aria-label="Ajouter un ' + esc(p.nom) + '"' + (bloque ? " disabled" : "") + '>+</button>' +
         "</div></div>";
     }).join("");
     document.getElementById("cmdTotal").textContent = total + (total > 1 ? " pièces" : " pièce");
@@ -853,7 +864,7 @@
   function texteCommande() {
     var nat = vue.nature, d = dateCmd(), j = jour(d);
     var q = j[CHAMP[nat]] || {};
-    var lignes = state.produits.filter(function (p) { return natureDe(p) === nat && Number(q[p.id]) > 0; })
+    var lignes = state.produits.filter(function (p) { return natureDe(p) === nat && Number(q[p.id]) > 0 && !enRupture(p.id); })
       .map(function (p) { return "• " + p.nom + " : " + q[p.id]; });
     if (!lignes.length) return null;
     var nom = state.reglages.nomDepot || "Danviller";
