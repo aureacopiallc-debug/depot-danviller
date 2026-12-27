@@ -1121,7 +1121,7 @@
     } else {
       var dL = dateLivraisonOuverte(), c = chargeComplet(jour(dL)), avant = Number(c[p.id]) || 0;
       if (avant <= 0) {
-        if (window.confirm("Rien de prévu pour « " + p.nom + " » sur la livraison du " + libDate(dL) + ".\nLe bloquer jusqu'à « Dispo » ?")) await bloquer();
+        window.alert("« " + p.nom + " » n'est pas commandé pour la livraison du " + libDate(dL) + " : rien ne peut manquer.\nS'il n'y en aura plus du tout, utilisez ⛔ Rupture.");
         return;
       }
       var rep = window.prompt("Combien de « " + p.nom + " » manquent sur la livraison du " + libDate(dL) + " ?\n(prévu : " + avant + ")", "");
