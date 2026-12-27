@@ -268,7 +268,7 @@
       <button class="primary tg" id="envoiTg">Telegram</button>
       <button class="ghost" id="copier">Copier le texte</button>
     </div>
-    <p class="foot">La commande s'enregistre au fur et à mesure, même sans envoi. « Envoyer au groupe » ouvre le partage du téléphone : choisissez WhatsApp, puis le groupe indiqué au-dessus. WhatsApp n'autorise pas l'envoi direct dans un groupe depuis une application extérieure — ce choix reste donc manuel. Vous pouvez renvoyer une commande corrigée, l'heure d'envoi est conservée.</p>
+    <p class="foot">La commande s'enregistre au fur et à mesure, même sans envoi. « Envoyer au groupe » ouvre le partage du téléphone : choisissez WhatsApp, puis le groupe indiqué au-dessus. WhatsApp n'autorise pas l'envoi direct dans un groupe depuis une application extérieure — ce choix reste donc manuel. « Telegram » envoie directement la commande dans le groupe Fournil, sans rien choisir. Vous pouvez renvoyer une commande corrigée, l'heure d'envoi est conservée.</p>
   </section>
 
   <!-- ============ RÉCEPTION ============ -->
@@ -451,6 +451,7 @@
   /* trois natures de produits, chacune avec sa commande et son délai */
   var CHAMP = { pain: "cmd_pain", patisserie: "cmd_patis", gateau: "cmd_gateau" };
   var ENVOI = { pain: "envoi_pain", patisserie: "envoi_patis", gateau: "envoi_gateau" };
+  var RELAIS_TG = "https://script.google.com/macros/s/AKfycbxsFjwigx-omVAhniKMLGRCQVqvXi6hcIHb8LRiEMj5QDXEm7a-7t4fpfMkE9aFFN7V/exec";
   function natureDe(p) { return p.nature === "patisserie" || p.nature === "gateau" ? p.nature : "pain"; }
   function heurePain() { var h = Number(state.reglages.heurePain); return h >= 0 && h <= 23 && state.reglages.heurePain !== undefined && state.reglages.heurePain !== "" ? h : 12; }
   function heurePatis() { var h = Number(state.reglages.heurePatis); return h >= 0 && h <= 23 && state.reglages.heurePatis !== undefined && state.reglages.heurePatis !== "" ? h : 19; }
@@ -1258,10 +1259,24 @@
   function envoyer(canal) {
     var txt = texteCommande();
     if (!txt) { window.alert("La commande est vide."); return; }
-    if (canal !== "copier") {
-      var marque = {}; marque[ENVOI[vue.nature]] = heureMaintenant();
-      ecrireJour(dateCmd(), marque);
+    function marquer() { var marque = {}; marque[ENVOI[vue.nature]] = heureMaintenant(); ecrireJour(dateCmd(), marque); }
+    if (canal === "tg") {
+      /* envoi direct dans le groupe Telegram « Fournil » par le relais (la clé du robot reste dans le relais) */
+      var btn = document.getElementById("envoiTg"); btn.disabled = true; btn.textContent = "Envoi…";
+      fetch(RELAIS_TG, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ texte: txt }) })
+        .then(function (r) { return r.json(); })
+        .then(function (rep) {
+          if (!rep.ok) throw new Error(rep.erreur || "échec");
+          marquer(); window.alert("Commande envoyée au fournil sur Telegram.");
+        })
+        .catch(function (e) {
+          window.alert("L'envoi automatique a échoué (" + e.message + "). Le partage Telegram va s'ouvrir.");
+          marquer(); window.open("https://t.me/share/url?url=&text=" + encodeURIComponent(txt), "_blank");
+        })
+        .then(function () { btn.disabled = false; btn.textContent = "Telegram"; });
+      return;
     }
+    if (canal !== "copier") marquer();
     if (canal === "copier") {
       if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () {
         window.alert("Commande copiée. Collez-la où vous voulez.");
