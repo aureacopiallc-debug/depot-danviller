@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Dépôt Danviller">
+<meta name="apple-mobile-web-app-title" content="Dépôt Damvillers">
 <meta name="theme-color" content="#F3F4F2">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<title>Dépôt de Danviller</title>
+<title>Dépôt de Damvillers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Karla:wght@400;500;600;700&display=swap">
@@ -207,7 +207,7 @@
 <body>
 
 <div class="porte" id="porte" hidden>
-  <h1 class="brand">Dépôt de Danviller</h1>
+  <h1 class="brand">Dépôt de Damvillers</h1>
   <p class="intro" id="porteIntro">Qui est en boutique ?</p>
   <div class="gens" id="gens"></div>
   <div class="code-zone hidden" id="codeZone">
@@ -219,7 +219,7 @@
 
 <div class="wrap" id="app" hidden>
   <div class="top">
-    <h1 class="brand">Dépôt de Danviller</h1>
+    <h1 class="brand">Dépôt de Damvillers</h1>
     <div class="today" id="today"></div>
   </div>
   <div class="bar">
@@ -323,7 +323,7 @@
     </div>
     <div class="block no-print" id="rmBloc" hidden>
       <h2 class="sec">Rupture ou manquant</h2>
-      <p class="hint">Rupture : le produit est bloqué à Danvillers jusqu'à « Dispo ». Manquant : il en part moins que commandé ; la différence n'est pas facturée. Le groupe Telegram est prévenu.</p>
+      <p class="hint">Rupture : le produit est bloqué à Damvillers jusqu'à « Dispo ». Manquant : il en part moins que commandé ; la différence n'est pas facturée. Le groupe Telegram est prévenu.</p>
       <div class="creneaux" id="rmModes">
         <button type="button" data-mode="rupture" class="is-on">⛔ Rupture</button>
         <button type="button" data-mode="manquant">⚠️ Manquant</button>
@@ -341,7 +341,7 @@
     </div>
     <div class="block no-print" id="urgBloc" hidden>
       <h2 class="sec">Gâteau urgent (moins de 48 h)</h2>
-      <p class="hint">Seulement après un appel de Danviller, et si le fournil peut le faire. L'urgence est enregistrée avec votre nom et l'heure.</p>
+      <p class="hint">Seulement après un appel de Damvillers, et si le fournil peut le faire. L'urgence est enregistrée avec votre nom et l'heure.</p>
       <div class="setrow">
         <select id="urgProd" aria-label="Gâteau"></select>
         <input type="date" id="urgDate" aria-label="Pour le">
@@ -449,7 +449,7 @@
       <div class="kv"><span class="k"><label for="grPatis">Groupe pour la pâtisserie</label></span>
         <span class="v"><input type="text" id="grPatis" placeholder="Pâtisserie" style="width:190px;text-align:right"></span></div>
       <div class="kv"><span class="k"><label for="nomDepot">Nom du dépôt dans le message</label></span>
-        <span class="v"><input type="text" id="nomDepot" placeholder="Danviller" style="width:190px;text-align:right"></span></div>
+        <span class="v"><input type="text" id="nomDepot" placeholder="Damvillers" style="width:190px;text-align:right"></span></div>
     </div>
     <p class="foot">Ces noms ne servent qu'à rappeler à la vendeuse où envoyer : écrivez-les exactement comme dans WhatsApp, pour qu'elle reconnaisse le bon groupe dans la liste de partage. WhatsApp interdit à une application extérieure d'écrire directement dans un groupe ; le choix du destinataire reste donc manuel, d'où l'importance du rappel.</p>
   </section>
@@ -562,8 +562,8 @@
   var LIB_ROLE = { direction: "direction", vente: "vente", fournil: "production", livreur: "livreur" };
   /* poste de production : qui fabrique le produit au fournil */
   var POSTES = [["boulangerie", "Boulangerie"], ["viennoiserie", "Viennoiserie"], ["patisserie", "Pâtisserie"], ["snacking", "Snacking"]];
-  /* « fait à Danviller » : vendu et suivi comme les autres, mais ni produit, ni livré, ni facturé par Longuyon */
-  var POSTES_CHOIX = POSTES.concat([["danvillers", "Fait à Danviller"]]);
+  /* « fait à Damvillers » : vendu et suivi comme les autres, mais ni produit, ni livré, ni facturé par Longuyon */
+  var POSTES_CHOIX = POSTES.concat([["danvillers", "Fait à Damvillers"]]);
   function surPlace(p) { return p.poste === "danvillers"; }
   function posteDe(p) {
     if (POSTES_CHOIX.some(function (x) { return x[0] === p.poste; })) return p.poste;
@@ -888,7 +888,7 @@
     var lignes = state.produits.filter(function (p) { return natureDe(p) === nat && Number(q[p.id]) > 0 && !enRupture(p.id); })
       .map(function (p) { return "• " + p.nom + " : " + q[p.id]; });
     if (!lignes.length) return null;
-    var nom = state.reglages.nomDepot || "Danviller";
+    var nom = state.reglages.nomDepot || "Damvillers";
     var creneau = nat === "pain" ? "PAIN" : nat === "gateau" ? "GÂTEAUX" : "PÂTISSERIE";
     var note = nat === "gateau" && j.note_gateau ? "\n\nPrécisions : " + j.note_gateau : "";
     return "COMMANDE " + nom.toUpperCase() + "\n" + creneau + "\n" +
@@ -951,7 +951,7 @@
     }
   }
 
-  /* ---------- réception à Danviller ---------- */
+  /* ---------- réception à Damvillers ---------- */
   function rendreReception() {
     var d = aujourdhui(), j = jour(d), cmd = commandeDu(j);
     var charge = j.charge || {}, livre = j.livre || {};
@@ -1110,11 +1110,11 @@
     var p = state.produits.find(function (x) { return x.id === b.dataset.rm; }); if (!p) return;
     var qui = state.moi ? state.moi.nom : "";
     if ((vue.rmMode || "rupture") === "rupture") {
-      if (!window.confirm("Mettre « " + p.nom + " » en rupture ?\nIl sera bloqué à Danvillers jusqu'à « Dispo ».")) return;
+      if (!window.confirm("Mettre « " + p.nom + " » en rupture ?\nIl sera bloqué à Damvillers jusqu'à « Dispo ».")) return;
       var now = new Date(), depuis = String(now.getDate()).padStart(2, "0") + "/" + String(now.getMonth() + 1).padStart(2, "0") + " à " + heureMaintenant();
       try { await state.db.doc("depot_ruptures/" + p.id).set({ nom: p.nom, depuis: depuis, par: qui }); }
       catch (e) { window.alert("Non enregistré. Vérifiez la connexion."); return; }
-      annoncerTelegram("⛔ RUPTURE : " + p.nom + "\nBloqué à Danvillers jusqu'à nouvel ordre.\nSignalé par " + qui);
+      annoncerTelegram("⛔ RUPTURE : " + p.nom + "\nBloqué à Damvillers jusqu'à nouvel ordre.\nSignalé par " + qui);
     } else {
       var dL = dateLivraisonOuverte(), c = chargeComplet(jour(dL)), avant = Number(c[p.id]) || 0;
       var rep = window.prompt("Combien de « " + p.nom + " » manquent sur la livraison du " + libDate(dL) + " ?\n(prévu : " + avant + ")", "");
@@ -1133,7 +1133,7 @@
     try { await state.db.doc("depot_ruptures/" + b.dataset.dispo).delete(); } catch (e) { window.alert("Non enregistré."); return; }
     annoncerTelegram("✅ DISPO : " + (x.nom || "") + " peut de nouveau être commandé.\nPar " + (state.moi ? state.moi.nom : ""));
   });
-  /* gâteau à moins de 48 h : accordé par la production de Longuyon (ou la direction) après appel de Danviller */
+  /* gâteau à moins de 48 h : accordé par la production de Longuyon (ou la direction) après appel de Damvillers */
   function peutUrgence() { return state.moi && (state.moi.role === "fournil" || state.moi.role === "direction"); }
   function rendreUrgence() {
     var bloc = document.getElementById("urgBloc"); bloc.hidden = !peutUrgence(); if (bloc.hidden) return;
@@ -1151,7 +1151,7 @@
     var note = document.getElementById("urgNote").value.trim();
     var p = state.produits.find(function (x) { return x.id === pid; });
     if (!p || !d || q < 1) { window.alert("Choisissez le gâteau, le jour et la quantité."); return; }
-    if (d < aujourdhui() || d > plusJours(1, aujourdhui())) { window.alert("Au-delà de 48 h, la commande se passe normalement depuis Danviller."); return; }
+    if (d < aujourdhui() || d > plusJours(1, aujourdhui())) { window.alert("Au-delà de 48 h, la commande se passe normalement depuis Damvillers."); return; }
     if (!window.confirm("Valider l'urgence : " + p.nom + " × " + q + " pour le " + libDate(d) + " ?")) return;
     var j = jour(d), cg = {}; cg[pid] = (Number((j.cmd_gateau || {})[pid]) || 0) + q;
     var ligne = "URGENT " + p.nom + " × " + q + " validé par " + state.moi.nom + " à " + heureMaintenant() + (note ? " : " + note : "");
@@ -1170,7 +1170,7 @@
     var lg = state.produits.filter(function (p) { return !surPlace(p) && Number(cg[p.id]) > 0; }).map(function (p) { return "• " + p.nom + " : " + cg[p.id]; });
     if (lg.length) out.push("GÂTEAUX SUR COMMANDE\n" + lg.join("\n"));
     if (!out.length) return null;
-    return "PRODUCTION POUR " + (state.reglages.nomDepot || "Danviller").toUpperCase() + "\nLivraison le " + libDate(d) +
+    return "PRODUCTION POUR " + (state.reglages.nomDepot || "Damvillers").toUpperCase() + "\nLivraison le " + libDate(d) +
       "\n\n" + out.join("\n\n") + (j.note_gateau ? "\n\nPrécisions gâteaux : " + j.note_gateau : "");
   }
 
@@ -1182,7 +1182,7 @@
     var etat = document.getElementById("charEtat");
     etat.hidden = !valide;
     etat.innerHTML = valide ? "Chargement validé par <b>" + esc(j.livraison.par) + "</b> à " + esc(j.livraison.h || "") +
-      (j.reception && j.reception.par ? "<br>Reçu à Danviller par <b>" + esc(j.reception.par) + "</b> à " + esc(j.reception.h || "") : "") : "";
+      (j.reception && j.reception.par ? "<br>Reçu à Damvillers par <b>" + esc(j.reception.par) + "</b> à " + esc(j.reception.h || "") : "") : "";
     var actifs = state.produits.filter(function (p) { return !surPlace(p) && ((cmd[p.id] || 0) > 0 || charge[p.id] !== undefined); });
     var el = document.getElementById("charListe");
     if (!actifs.length) { el.innerHTML = '<p class="hint">Rien à livrer aujourd\'hui.</p>'; document.getElementById("charValider").hidden = true; return; }
