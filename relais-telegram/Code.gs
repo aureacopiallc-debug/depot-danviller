@@ -154,6 +154,7 @@ function releverTelegram() {
     var maj = JSON.parse(r.getContentText()).result || [];
     maj.forEach(function (u) {
       props.setProperty('OFFSET', String(u.update_id));
+      if (u.callback_query) { traiterBouton(u.callback_query); return; }
       var m = u.message;
       if (!m || !m.text || String(m.chat.id) !== chatId) return;
       var t = m.text.trim();
@@ -176,7 +177,7 @@ function traiterCommande(cmd, reste, idTelegram, qui, msgId) {
       : 'Aucun produit en rupture.', msgId);
     return;
   }
-  if (cmd !== 'rupture' && cmd !== 'dispo') return;
+  if (cmd !== 'rupture' && cmd !== 'dispo' && cmd !== 'chargement') return;
 
   var autorises = String(props.getProperty('AUTORISES') || '').split(',').map(function (s) { return s.trim(); });
   if (autorises.indexOf(String(idTelegram)) < 0) {
@@ -185,6 +186,7 @@ function traiterCommande(cmd, reste, idTelegram, qui, msgId) {
     envoyerGroupe(qui + ', tu n\'es pas encore autorisé à bloquer des produits. Adrien va t\'ajouter.', msgId);
     return;
   }
+  if (cmd === 'chargement') { proposerChargement(msgId); return; }
   if (!reste) { envoyerGroupe('Précise le produit, par exemple : /' + cmd + ' éclair chocolat', msgId); return; }
 
   var trouves = trouverProduits(reste);
@@ -211,3 +213,94 @@ function traiterCommande(cmd, reste, idTelegram, qui, msgId) {
 
 // Affiche les comptes qui ont tenté une commande sans être autorisés (pour les ajouter à AUTORISES)
 function voirInconnus() { Logger.log(PropertiesService.getScriptProperties().getProperty('INCONNUS') || 'aucun'); }
+
+
+/* =====================================================================
+ * CHARGEMENT — le livreur le valide depuis Telegram
+ *   /chargement → le robot affiche ce qui part ce matin + bouton « Valider »
+ *   La validation fige les quantités (base de la facture Adrien Tarnus → Margot Tarnus).
+ * ===================================================================== */
+function aujourdhuiParis() { return Utilities.formatDate(new Date(), 'Europe/Paris', 'yyyy-MM-dd'); }
+
+function lireDoc(chemin) {
+  var r = UrlFetchApp.fetch(BASE + chemin + '?key=' + cleBase(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  var d = JSON.parse(r.getContentText());
+  return d.fields || {};
+}
+function carte(f) { // mapValue Firestore → objet { id: nombre }
+  var o = {}; var m = (f && f.mapValue && f.mapValue.fields) || {};
+  Object.keys(m).forEach(function (k) { var v = m[k]; o[k] = Number(v.integerValue || v.doubleValue || 0); });
+  return o;
+}
+function chargePrevu(date) {
+  var j = lireDoc('depot_jours/' + date) || {};
+  var cmd = {};
+  ['cmd_pain', 'cmd_patis', 'cmd_gateau'].forEach(function (c) {
+    var q = carte(j[c]); Object.keys(q).forEach(function (k) { cmd[k] = (cmd[k] || 0) + q[k]; });
+  });
+  var charge = carte(j.charge);
+  var produits = lireCollection('depot_produits');
+  var noms = {};
+  produits.forEach(function (p) {
+    noms[p.id] = p.nom;
+    if (p.poste !== 'danvillers' && charge[p.id] === undefined && (cmd[p.id] || 0) > 0) charge[p.id] = cmd[p.id];
+  });
+  var valide = j.livraison && j.livraison.mapValue && j.livraison.mapValue.fields && j.livraison.mapValue.fields.par;
+  return { charge: charge, cmd: cmd, noms: noms, valide: valide ? (valide.stringValue || '') : '' };
+}
+
+function proposerChargement(msgId) {
+  var d = aujourdhuiParis(), c = chargePrevu(d);
+  var ids = Object.keys(c.charge).filter(function (k) { return c.charge[k] > 0; });
+  if (c.valide) { envoyerGroupe('Le chargement du jour est déjà validé (par ' + c.valide + ').', msgId); return; }
+  if (!ids.length) { envoyerGroupe('Rien à charger aujourd\'hui.', msgId); return; }
+  var lignes = ids.map(function (k) {
+    var manque = (c.cmd[k] || 0) - c.charge[k];
+    return '• ' + (c.noms[k] || k) + ' : ' + c.charge[k] + (manque > 0 ? '  (commandé ' + c.cmd[k] + ', manque ' + manque + ')' : '');
+  });
+  var props = PropertiesService.getScriptProperties();
+  UrlFetchApp.fetch('https://api.telegram.org/bot' + (props.getProperty('TOKEN') || '').trim() + '/sendMessage', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({
+      chat_id: props.getProperty('CHAT_ID'), reply_to_message_id: msgId,
+      text: '🚚 CHARGEMENT du ' + d.split('-').reverse().join('/') + '\n\n' + lignes.join('\n') +
+            '\n\nUn manquant ? Signale-le dans l\'appli (onglet Fournil) avant de valider.',
+      reply_markup: { inline_keyboard: [[{ text: '✅ Valider le chargement', callback_data: 'valider:' + d }]] }
+    })
+  });
+}
+
+function traiterBouton(q) {
+  var props = PropertiesService.getScriptProperties(), token = (props.getProperty('TOKEN') || '').trim();
+  function repondreBouton(t) {
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/answerCallbackQuery', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ callback_query_id: q.id, text: t, show_alert: true }) });
+  }
+  var data = String(q.data || '');
+  if (data.indexOf('valider:') !== 0) return;
+  var autorises = String(props.getProperty('AUTORISES') || '').split(',').map(function (s) { return s.trim(); });
+  var qui = (q.from.first_name || '') + (q.from.last_name ? ' ' + q.from.last_name : '');
+  if (autorises.indexOf(String(q.from.id)) < 0) {
+    var inconnus = JSON.parse(props.getProperty('INCONNUS') || '{}');
+    inconnus[q.from.id] = qui; props.setProperty('INCONNUS', JSON.stringify(inconnus));
+    repondreBouton('Tu n\'es pas encore autorisé. Adrien va t\'ajouter.'); return;
+  }
+  var d = data.split(':')[1];
+  var c = chargePrevu(d);
+  if (c.valide) { repondreBouton('Déjà validé par ' + c.valide + '.'); return; }
+  var champs = {};
+  Object.keys(c.charge).forEach(function (k) { champs[k] = { integerValue: String(c.charge[k]) }; });
+  var h = Utilities.formatDate(new Date(), 'Europe/Paris', 'HH:mm');
+  var url = BASE + 'depot_jours/' + d + '?key=' + cleBase() + '&updateMask.fieldPaths=charge&updateMask.fieldPaths=livraison&updateMask.fieldPaths=d';
+  var r = UrlFetchApp.fetch(url, { method: 'patch', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ fields: {
+      d: { stringValue: d },
+      charge: { mapValue: { fields: champs } },
+      livraison: { mapValue: { fields: { par: { stringValue: qui + ' (Telegram)' }, h: { stringValue: h } } } }
+    } }) });
+  if (r.getResponseCode() !== 200) { repondreBouton('Échec de la validation (' + r.getResponseCode() + ').'); return; }
+  repondreBouton('Chargement validé.');
+  envoyerGroupe('✅ Chargement du ' + d.split('-').reverse().join('/') + ' validé par ' + qui + ' à ' + h + '.');
+}

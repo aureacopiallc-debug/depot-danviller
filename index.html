@@ -18,6 +18,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Karla:wght@400;500;600;700&display=swap">
 
 <style>
+  .rm-grille { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .rm-grille button, .rm-dispo { border: 1.5px solid var(--line-strong); background: var(--surface); border-radius: 9px; padding: 10px 12px; font-family: var(--f-body); font-weight: 600; font-size: 15px; color: var(--ink); cursor: pointer; }
+  .rm-grille button.off { opacity: .4; }
   .ligne.en-rupture { opacity: .55; } .ligne.en-rupture .nom { text-decoration: line-through; }
   .rupture { color: var(--alert); font-weight: 700; }
   .envoi button:disabled { opacity: .35; cursor: not-allowed; }
@@ -317,6 +320,24 @@
     <div class="block no-print">
       <h2 class="sec">Gâteaux des jours suivants</h2>
       <div id="prodAvenir"></div>
+    </div>
+    <div class="block no-print" id="rmBloc" hidden>
+      <h2 class="sec">Rupture ou manquant</h2>
+      <p class="hint">Rupture : le produit est bloqué à Danvillers jusqu'à « Dispo ». Manquant : il en part moins que commandé ; la différence n'est pas facturée. Le groupe Telegram est prévenu.</p>
+      <div class="creneaux" id="rmModes">
+        <button type="button" data-mode="rupture" class="is-on">⛔ Rupture</button>
+        <button type="button" data-mode="manquant">⚠️ Manquant</button>
+      </div>
+      <div class="creneaux" id="rmPostes">
+        <button type="button" data-poste="boulangerie" class="is-on">Boulangerie</button>
+        <button type="button" data-poste="viennoiserie">Viennoiserie</button>
+        <button type="button" data-poste="patisserie">Pâtisserie</button>
+        <button type="button" data-poste="snacking">Snacking</button>
+      </div>
+      <p class="hint" id="rmAide"></p>
+      <div class="rm-grille" id="rmProduits"></div>
+      <h2 class="sec" style="margin-top:16px">En rupture</h2>
+      <div id="rmListe"></div>
     </div>
     <div class="block no-print" id="urgBloc" hidden>
       <h2 class="sec">Gâteau urgent (moins de 48 h)</h2>
@@ -1045,9 +1066,73 @@
     document.getElementById("prodAvenir").innerHTML = av.length ? av.join("") : '<p class="hint">Aucun gâteau commandé sur les sept jours suivants.</p>';
 
     rendreUrgence();
+    rendreRuptures();
     rendreChargement();
   }
 
+
+  /* ---------- ruptures et manquants (production, livreur, direction) ---------- */
+  function annoncerTelegram(txt) {
+    try { fetch(RELAIS_TG, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ texte: txt }) }).catch(function () {}); } catch (e) {}
+  }
+  /* la prochaine livraison pas encore validée : celle d'aujourd'hui, sinon celle de demain */
+  function dateLivraisonOuverte() { var j = jour(aujourdhui()); return (j.livraison && j.livraison.par) ? demain() : aujourdhui(); }
+  function rendreRuptures() {
+    var bloc = document.getElementById("rmBloc");
+    bloc.hidden = !(estFournil() || estDirection()); if (bloc.hidden) return;
+    var mode = vue.rmMode || "rupture", poste = vue.rmPoste || "boulangerie";
+    [].forEach.call(document.querySelectorAll("#rmModes button"), function (b) { b.className = b.dataset.mode === mode ? "is-on" : ""; });
+    [].forEach.call(document.querySelectorAll("#rmPostes button"), function (b) { b.className = b.dataset.poste === poste ? "is-on" : ""; });
+    var dL = dateLivraisonOuverte(), charge = chargeComplet(jour(dL));
+    document.getElementById("rmAide").textContent = mode === "rupture"
+      ? "Touchez le produit en rupture."
+      : "Livraison du " + libDate(dL) + " : touchez le produit qui manque, puis indiquez combien.";
+    var liste = state.produits.filter(function (p) {
+      if (surPlace(p) || posteDe(p) !== poste) return false;
+      return mode === "rupture" ? true : (Number(charge[p.id]) || 0) > 0;
+    });
+    document.getElementById("rmProduits").innerHTML = liste.length ? liste.map(function (p) {
+      var r = enRupture(p.id);
+      return '<button type="button" data-rm="' + p.id + '"' + (mode === "rupture" && r ? ' class="off" disabled' : "") + ">" + esc(p.nom) +
+        (mode === "manquant" ? " · " + (Number(charge[p.id]) || 0) : "") + (r ? " (bloqué)" : "") + "</button>";
+    }).join("") : '<p class="hint">' + (mode === "rupture" ? "Aucun produit pour ce poste." : "Rien de ce poste dans la livraison.") + "</p>";
+    var rup = Object.keys(state.ruptures || {});
+    document.getElementById("rmListe").innerHTML = rup.length ? rup.map(function (id) {
+      var x = state.ruptures[id];
+      return '<div class="ligne"><div><div class="nom">' + esc(x.nom || id) + '</div><div class="sous">depuis le ' + esc(x.depuis || "") + " · " + esc(x.par || "") +
+        '</div></div><button type="button" class="rm-dispo" data-dispo="' + id + '">✅ Dispo</button></div>';
+    }).join("") : '<p class="hint">Aucun produit en rupture.</p>';
+  }
+  document.getElementById("rmModes").addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) { vue.rmMode = b.dataset.mode; rendreRuptures(); } });
+  document.getElementById("rmPostes").addEventListener("click", function (ev) { var b = ev.target.closest("button"); if (b) { vue.rmPoste = b.dataset.poste; rendreRuptures(); } });
+  document.getElementById("rmProduits").addEventListener("click", async function (ev) {
+    var b = ev.target.closest("button[data-rm]"); if (!b || state.local) return;
+    var p = state.produits.find(function (x) { return x.id === b.dataset.rm; }); if (!p) return;
+    var qui = state.moi ? state.moi.nom : "";
+    if ((vue.rmMode || "rupture") === "rupture") {
+      if (!window.confirm("Mettre « " + p.nom + " » en rupture ?\nIl sera bloqué à Danvillers jusqu'à « Dispo ».")) return;
+      var now = new Date(), depuis = String(now.getDate()).padStart(2, "0") + "/" + String(now.getMonth() + 1).padStart(2, "0") + " à " + heureMaintenant();
+      try { await state.db.doc("depot_ruptures/" + p.id).set({ nom: p.nom, depuis: depuis, par: qui }); }
+      catch (e) { window.alert("Non enregistré. Vérifiez la connexion."); return; }
+      annoncerTelegram("⛔ RUPTURE : " + p.nom + "\nBloqué à Danvillers jusqu'à nouvel ordre.\nSignalé par " + qui);
+    } else {
+      var dL = dateLivraisonOuverte(), c = chargeComplet(jour(dL)), avant = Number(c[p.id]) || 0;
+      var rep = window.prompt("Combien de « " + p.nom + " » manquent sur la livraison du " + libDate(dL) + " ?\n(prévu : " + avant + ")", "");
+      if (rep === null) return;
+      var n = Math.round(Number(String(rep).replace(",", ".")));
+      if (!(n > 0) || n > avant) { window.alert("Nombre invalide (entre 1 et " + avant + ")."); return; }
+      c[p.id] = avant - n;
+      await ecrireJour(dL, { charge: c });
+      annoncerTelegram("⚠️ MANQUANT — livraison du " + libDate(dL) + "\n" + p.nom + " : " + n + " en moins (" + (avant - n) + " au lieu de " + avant + ")\nNon facturé. Signalé par " + qui);
+    }
+  });
+  document.getElementById("rmListe").addEventListener("click", async function (ev) {
+    var b = ev.target.closest("button[data-dispo]"); if (!b || state.local) return;
+    var x = (state.ruptures || {})[b.dataset.dispo] || {};
+    if (!window.confirm("« " + (x.nom || "") + " » est de nouveau disponible ?")) return;
+    try { await state.db.doc("depot_ruptures/" + b.dataset.dispo).delete(); } catch (e) { window.alert("Non enregistré."); return; }
+    annoncerTelegram("✅ DISPO : " + (x.nom || "") + " peut de nouveau être commandé.\nPar " + (state.moi ? state.moi.nom : ""));
+  });
   /* gâteau à moins de 48 h : accordé par la production de Longuyon (ou la direction) après appel de Danviller */
   function peutUrgence() { return state.moi && (state.moi.role === "fournil" || state.moi.role === "direction"); }
   function rendreUrgence() {
