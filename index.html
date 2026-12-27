@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Karla:wght@400;500;600;700&display=swap">
 
 <style>
+  .envoi button:disabled { opacity: .35; cursor: not-allowed; }
   /* Pas de zoom : ni au double appui, ni au pincement, ni à l'entrée dans un champ (iOS zoome sous 16 px) */
   html, body { touch-action: pan-x pan-y; }
   button, a, input, select, textarea, label, .tab { touch-action: manipulation; }
@@ -268,7 +269,7 @@
       <button class="primary tg" id="envoiTg">Telegram</button>
       <button class="ghost" id="copier">Copier le texte</button>
     </div>
-    <p class="foot">La commande s'enregistre au fur et à mesure, même sans envoi. « Envoyer au groupe » ouvre le partage du téléphone : choisissez WhatsApp, puis le groupe indiqué au-dessus. WhatsApp n'autorise pas l'envoi direct dans un groupe depuis une application extérieure — ce choix reste donc manuel. « Telegram » envoie directement la commande dans le groupe Fournil, sans rien choisir. Vous pouvez renvoyer une commande corrigée, l'heure d'envoi est conservée.</p>
+    <p class="foot">La commande s'enregistre au fur et à mesure, même sans envoi. « Envoyer au groupe » ouvre le partage du téléphone : choisissez WhatsApp, puis le groupe indiqué au-dessus. WhatsApp n'autorise pas l'envoi direct dans un groupe depuis une application extérieure — ce choix reste donc manuel. « Telegram » envoie directement la commande dans le groupe Fournil, sans rien choisir. Une commande ne s'envoie qu'une fois : ensuite elle est close. Pour un changement, appelez le fournil.</p>
   </section>
 
   <!-- ============ RÉCEPTION ============ -->
@@ -464,12 +465,14 @@
   /* la commande du lendemain se ferme à l'heure limite ; la direction garde la main */
   function commandeFermee(nature, date) {
     if (estDirection()) return false;
+    if (commandeEnvoyee(nature, date)) return true;   /* usage unique : une fois partie, elle est close */
     if (nature === "gateau") return date < dGateauMin();
     if (date > demain()) return false;
     if (date <= aujourdhui()) return true;
     var h = new Date().getHours();
     return nature === "pain" ? h >= heurePain() : h >= heurePatis();
   }
+  function commandeEnvoyee(nature, date) { var j = state.jours[date] || {}; return !!j[ENVOI[nature]]; }
   /* ce qui est commandé pour un jour, toutes natures confondues */
   function commandeDu(j) {
     var r = {};
@@ -750,6 +753,7 @@
 
     rendreCible(nat);
     rendreRappel(j, nat, ferme);
+    ["envoiPartage", "envoiTg"].forEach(function (id) { document.getElementById(id).disabled = ferme; });
 
     var liste = state.produits.filter(function (p) { return natureDe(p) === nat; });
 
@@ -800,6 +804,12 @@
     var envoi = j[ENVOI[nat]];
     var limite = nat === "pain" ? heurePain() : heurePatis();
 
+    if (envoi && !estDirection()) {
+      box.hidden = false; box.className = "rappel fait";
+      box.innerHTML = "Commande envoyée à <b>" + esc(envoi) + "</b>. Elle ne peut plus être modifiée ni renvoyée. " +
+        "Pour un changement, appelez le fournil.";
+      return;
+    }
     if (ferme) {
       box.hidden = false; box.className = "rappel tard";
       box.innerHTML = (envoi ? "Commande envoyée à <b>" + esc(envoi) + "</b>. " : "") +
@@ -809,8 +819,7 @@
     }
     if (envoi) {
       box.hidden = false; box.className = "rappel fait";
-      box.innerHTML = "Commande envoyée à <b>" + esc(envoi) + "</b>. Vous pouvez en renvoyer une corrigée" +
-        (nat === "gateau" ? "." : " jusqu'à " + limite + " h.");
+      box.innerHTML = "Commande envoyée à <b>" + esc(envoi) + "</b>. Direction : un nouvel envoi partira marqué « CORRIGÉE ».";
       return;
     }
     if (nat === "gateau") { box.hidden = true; return; }
@@ -1259,6 +1268,13 @@
   function envoyer(canal) {
     var txt = texteCommande();
     if (!txt) { window.alert("La commande est vide."); return; }
+    var dejaEnvoyee = commandeEnvoyee(vue.nature, dateCmd());
+    if (canal !== "copier" && dejaEnvoyee && !estDirection()) {
+      window.alert("Cette commande a déjà été envoyée. Pour un changement, appelez le fournil."); return;
+    }
+    if (canal !== "copier" && !dejaEnvoyee &&
+        !window.confirm("Envoyer la commande au fournil ?\n\nUne fois envoyée, elle ne pourra plus être modifiée.")) return;
+    if (canal !== "copier" && dejaEnvoyee) txt = "⚠️ COMMANDE CORRIGÉE — remplace la précédente\n\n" + txt;
     function marquer() { var marque = {}; marque[ENVOI[vue.nature]] = heureMaintenant(); ecrireJour(dateCmd(), marque); }
     if (canal === "tg") {
       /* envoi direct dans le groupe Telegram « Fournil » par le relais (la clé du robot reste dans le relais) */
@@ -1273,7 +1289,7 @@
           window.alert("L'envoi automatique a échoué (" + e.message + "). Le partage Telegram va s'ouvrir.");
           marquer(); window.open("https://t.me/share/url?url=&text=" + encodeURIComponent(txt), "_blank");
         })
-        .then(function () { btn.disabled = false; btn.textContent = "Telegram"; });
+        .then(function () { btn.textContent = "Telegram"; rendreCommande(); });
       return;
     }
     if (canal !== "copier") marquer();
