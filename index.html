@@ -475,7 +475,7 @@
   /* trois natures de produits, chacune avec sa commande et son délai */
   var CHAMP = { pain: "cmd_pain", patisserie: "cmd_patis", gateau: "cmd_gateau" };
   var ENVOI = { pain: "envoi_pain", patisserie: "envoi_patis", gateau: "envoi_gateau" };
-  var RELAIS_TG = "https://script.google.com/macros/s/AKfycbxsFjwigx-omVAhniKMLGRCQVqvXi6hcIHb8LRiEMj5QDXEm7a-7t4fpfMkE9aFFN7V/exec";
+  var RELAIS_TG = "https://facturation-whatsapp-tarnus.onrender.com/danvillers/annonce";
   function natureDe(p) { return p.nature === "patisserie" || p.nature === "gateau" ? p.nature : "pain"; }
   function heurePain() { var h = Number(state.reglages.heurePain); return h >= 0 && h <= 23 && state.reglages.heurePain !== undefined && state.reglages.heurePain !== "" ? h : 12; }
   function heurePatis() { var h = Number(state.reglages.heurePatis); return h >= 0 && h <= 23 && state.reglages.heurePatis !== undefined && state.reglages.heurePatis !== "" ? h : 19; }
